@@ -329,6 +329,32 @@
     font-size: 13.5px;
     font-weight: 400;
   }
+  .check.done > span {
+    color: var(--muted);
+    text-decoration: line-through;
+    text-decoration-thickness: 1.5px;
+    text-decoration-color: rgba(78, 73, 67, 0.9);
+  }
+  .card.done > h2,
+  .card.done > .lead,
+  .card.done > .time,
+  .card.done > .portions,
+  .card.done .opt.on,
+  .card.done > .hintline {
+    color: var(--muted);
+    text-decoration: line-through;
+    text-decoration-thickness: 1.5px;
+    text-decoration-color: rgba(78, 73, 67, 0.9);
+  }
+  .card.done .tag {
+    color: var(--pine);
+    text-decoration: none;
+  }
+  .card.done .chip.on {
+    text-decoration: line-through;
+    text-decoration-thickness: 1.5px;
+    text-decoration-color: #fbf7f1;
+  }
   .box {
     width: 28px;
     height: 28px;
@@ -594,7 +620,7 @@
   }
 
   function check(field, label, on, future, detail) {
-    return '<button type="button" class="check" data-act="toggle" data-field="' + field + '" aria-pressed="' + (on ? "true" : "false") + '"' + (future ? " disabled" : "") + '>' +
+    return '<button type="button" class="check' + (on ? " done" : "") + '" data-act="toggle" data-field="' + field + '" aria-pressed="' + (on ? "true" : "false") + '"' + (future ? " disabled" : "") + '>' +
       '<span class="box' + (on ? " on" : "") + '" aria-hidden="true"></span>' +
       '<span>' + esc(label) + (detail ? "<small>" + esc(detail) + "</small>" : "") + "</span></button>";
   }
@@ -652,13 +678,13 @@
       if (prev.prepBreakfast && item) note = "昨晚已煮好这一份：" + item.text + "。";
       else if (item) note = "昨晚选的是：" + item.text + "。煮了就按这份吃。";
     }
-    return '<section class="card" data-section="breakfast"><h2>今早早餐' + tag(d.breakfastDone, "已记") + "</h2><p class=\"lead\">" + esc(note) + "</p>" +
+    return '<section class="card' + (d.breakfastDone ? " done" : "") + '" data-section="breakfast"><h2>今早早餐' + tag(d.breakfastDone, "已记") + "</h2><p class=\"lead\">" + esc(note) + "</p>" +
       breakfastButtons("breakfast", chosen, future) +
       check("breakfastDone", "早餐吃完了", d.breakfastDone, future) + "</section>";
   }
 
   function lunchSection(d, future) {
-    return '<section class="card" data-section="lunch"><h2>午餐' + tag(d.lunchDone, "已记") + '</h2><p class="lead">工作日午餐固定是这一份。虾、牛排、蒸鸡腿轮着吃。</p>' +
+    return '<section class="card' + (d.lunchDone ? " done" : "") + '" data-section="lunch"><h2>午餐' + tag(d.lunchDone, "已记") + '</h2><p class="lead">工作日午餐固定是这一份。虾、牛排、蒸鸡腿轮着吃。</p>' +
       portions([
         ["160 g", "已配好的杂粮杂豆饭，熟重"],
         ["300 g", "蔬菜"],
@@ -671,7 +697,7 @@
   }
 
   function dinnerSection(d, future) {
-    return '<section class="card" data-section="dinner"><h2>晚餐' + tag(d.dinnerDone, "已记") + '</h2><p class="lead">晚餐只按这一份，不换套餐。调味清淡。午饭已经有杂粮饭，晚餐默认不加主食。沙拉可以，但要有大约 100 g 蛋白质，不能只有叶子。这餐不要整顿跳过。</p>' +
+    return '<section class="card' + (d.dinnerDone ? " done" : "") + '" data-section="dinner"><h2>晚餐' + tag(d.dinnerDone, "已记") + '</h2><p class="lead">晚餐只按这一份，不换套餐。调味清淡。午饭已经有杂粮饭，晚餐默认不加主食。沙拉可以，但要有大约 100 g 蛋白质，不能只有叶子。这餐不要整顿跳过。</p>' +
       portions([
         ["约 100 g", "虾、牛排或蒸鸡腿，熟重"],
         ["250–300 g", "蔬菜"],
@@ -691,7 +717,7 @@
     }
     var tomorrow = addDays(key, 1);
     var when = formatMD(tomorrow) + " " + WEEK_LONG[weekdayIndex(tomorrow)];
-    return '<section class="card prep" data-section="prep"><p class="time">今晚约 21:30</p><h2>预备明天的早餐' + tag(d.prepBreakfast, "已煮") + '</h2><p class="lead">把明天的早餐蒸上或煮上，并设定时器。杂粮杂豆饭可以一次煮 2–3 天。午饭盒按熟饭 160 g + 蔬菜 300 g + 肉或虾 100–120 g 来装。</p>' +
+    return '<section class="card prep' + (d.prepBreakfast ? " done" : "") + '" data-section="prep"><p class="time">今晚约 21:30</p><h2>预备明天的早餐' + tag(d.prepBreakfast, "已煮") + '</h2><p class="lead">把明天的早餐蒸上或煮上，并设定时器。杂粮杂豆饭可以一次煮 2–3 天。午饭盒按熟饭 160 g + 蔬菜 300 g + 肉或虾 100–120 g 来装。</p>' +
       '<p class="lead">明天 ' + esc(when) + "，早餐煮哪一份</p>" +
       breakfastButtons("prep", d.prepChoice, future) +
       check("prepBreakfast", "明天的早餐已蒸上或煮上，时器已设", d.prepBreakfast, future) +
@@ -736,7 +762,7 @@
     var fieldProtein = meal === 1 ? "meal1Protein" : "meal2Protein";
     var found = findIndulgent(key);
     var mine = found && found.key === key && found.meal === meal;
-    var html = '<section class="card' + (indulgent ? " treat" : "") + '" data-section="meal' + meal + '"><h2>第' + (meal === 1 ? "一" : "二") + "餐" + tag(done, "已记") + (indulgent ? tag(true, "放纵餐") : "") + "</h2>";
+    var html = '<section class="card' + (indulgent ? " treat" : "") + (done ? " done" : "") + '" data-section="meal' + meal + '"><h2>第' + (meal === 1 ? "一" : "二") + "餐" + tag(done, "已记") + (indulgent ? tag(true, "放纵餐") : "") + "</h2>";
     if (indulgent) {
       html += '<p class="lead">这是本周末唯一的放纵餐。外卖可以，一人份，配一份蔬菜或汤，不喝含糖饮料。</p>';
       html += portions([
