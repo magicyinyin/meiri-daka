@@ -817,7 +817,7 @@
       prep: prepSection(selected, d, future),
       exercise: exerciseSection(selected, d, future)
     };
-    ["prep", "breakfast", "lunch", "dinner", "exercise"].forEach(function (name) {
+    ["breakfast", "lunch", "dinner", "prep", "exercise"].forEach(function (name) {
       html += blocks[name];
     });
     return html;
