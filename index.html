@@ -1,0 +1,966 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ebe4d8">
+<meta name="color-scheme" content="light">
+<meta name="format-detection" content="telephone=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="每日打卡">
+<meta name="application-name" content="每日打卡">
+<title>每日打卡</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%232c4a3e'/%3E%3Cpath d='M14 30h36c0 12-8 20-18 20S14 42 14 30z' fill='%23f6e7c4'/%3E%3Cpath d='M20 30c2-8 7-12 12-12s10 4 12 12' fill='none' stroke='%23fbf7f1' stroke-width='2.5' stroke-linecap='round'/%3E%3C/svg%3E">
+<style>
+  :root {
+    --bg: #ebe4d8;
+    --card: #fbf7f1;
+    --ink: #2a241c;
+    --muted: #4e4943;
+    --line: #e3d9cc;
+    --pine: #2c4a3e;
+    --pine-soft: #e6efe9;
+    --clay: #a34b2e;
+    --prep: #f6e7c4;
+    --amber: #a86b2d;
+    --treat: #f3ebe4;
+  }
+  * { box-sizing: border-box; }
+  html {
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+  }
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--bg);
+    color: var(--ink);
+    overflow-x: hidden;
+    overflow-wrap: break-word;
+  }
+  body {
+    font-family: "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", "Microsoft YaHei", "WenQuanYi Micro Hei", "Droid Sans Fallback", sans-serif;
+    font-size: 16px;
+    line-height: 1.5;
+    min-height: 100dvh;
+  }
+  button {
+    -webkit-appearance: none;
+    appearance: none;
+    font-family: inherit;
+    color: inherit;
+    touch-action: manipulation;
+    cursor: pointer;
+  }
+  button:focus { outline: none; }
+  button:focus-visible {
+    outline: 2px solid var(--clay);
+    outline-offset: 2px;
+  }
+  button:disabled { cursor: default; }
+  .check:disabled .box { border-color: #b0a89e; }
+  .top {
+    position: sticky;
+    top: 0;
+    z-index: 5;
+    background: var(--bg);
+    padding-top: calc(12px + env(safe-area-inset-top));
+    box-shadow: 0 1px 0 rgba(42, 36, 28, 0.08);
+  }
+  .col {
+    width: min(440px, 100%);
+    margin: 0 auto;
+    padding-left: max(16px, env(safe-area-inset-left));
+    padding-right: max(16px, env(safe-area-inset-right));
+  }
+  .eyebrow {
+    margin: 0;
+    font-size: 13px;
+    color: var(--muted);
+  }
+  h1 {
+    margin: 2px 0 0;
+    font-size: 32px;
+    line-height: 1.2;
+    font-weight: 700;
+    letter-spacing: 0;
+  }
+  .sub {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 4px 8px;
+    margin: 2px 0 0;
+    font-size: 14px;
+    color: var(--muted);
+  }
+  .sub span { min-width: 0; }
+  .count {
+    flex: none;
+    font-variant-numeric: tabular-nums;
+    font-weight: 600;
+    color: var(--ink);
+  }
+  .count.done { color: var(--pine); }
+  .weekbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-top: 12px;
+  }
+  .weekbar button {
+    min-height: 44px;
+    padding: 8px 2px;
+    border: 0;
+    background: transparent;
+    font-size: 14px;
+  }
+  .weekbar button:disabled { color: #b0a89e; opacity: 1; }
+  .range {
+    font-size: 13px;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+  }
+  .days {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 2px;
+    padding-bottom: 8px;
+  }
+  .day {
+    border: 0;
+    background: transparent;
+    border-radius: 12px;
+    min-height: 64px;
+    padding: 6px 0 7px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+  }
+  .day .w { font-size: 11px; color: var(--muted); line-height: 1.2; }
+  .day .n {
+    font-size: 16px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.3;
+  }
+  .day.today .n { color: var(--clay); }
+  .day.selected { background: rgba(255, 253, 249, 0.9); }
+  .mark {
+    width: 7px;
+    height: 7px;
+    border-radius: 99px;
+    margin-top: 3px;
+    border: 1.5px solid #c9c0b4;
+    background: transparent;
+  }
+  .mark.some { background: var(--amber); border-color: var(--amber); }
+  .mark.all { background: var(--pine); border-color: var(--pine); }
+  main.col { padding-top: 12px; }
+  .goal {
+    margin: 0 0 12px;
+    font-size: 14px;
+    line-height: 1.5;
+    color: var(--muted);
+  }
+  .banner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    background: #fff;
+    border-radius: 14px;
+    padding: 8px 10px 8px 14px;
+    margin-bottom: 12px;
+    font-size: 14px;
+  }
+  .banner span { min-width: 0; }
+  .banner button {
+    flex: none;
+    min-height: 44px;
+    padding: 8px 12px;
+    border: 0;
+    border-radius: 10px;
+    background: var(--pine);
+    color: #fbf7f1;
+    font-size: 14px;
+    font-weight: 600;
+  }
+  .future {
+    margin: 0 0 12px;
+    font-size: 14px;
+    color: var(--clay);
+  }
+  .card {
+    background: var(--card);
+    border-radius: 18px;
+    padding: 16px 16px 8px;
+    margin: 0 0 12px;
+  }
+  .card.prep { background: var(--prep); }
+  .card.treat { background: var(--treat); }
+  .time {
+    display: inline-block;
+    margin: 0 0 8px;
+    padding: 3px 8px;
+    border-radius: 999px;
+    background: var(--ink);
+    color: var(--prep);
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+  }
+  h2 {
+    margin: 0 0 6px;
+    font-size: 18px;
+    line-height: 1.35;
+    font-weight: 700;
+  }
+  .tag {
+    display: inline-block;
+    margin-left: 6px;
+    padding: 1px 7px;
+    border-radius: 999px;
+    background: var(--pine-soft);
+    color: var(--pine);
+    font-size: 12px;
+    font-weight: 600;
+    vertical-align: 2px;
+  }
+  .card.prep .tag { background: rgba(44, 74, 62, 0.12); }
+  .lead {
+    margin: 0 0 12px;
+    font-size: 14.5px;
+    line-height: 1.55;
+    color: var(--muted);
+  }
+  .card.prep .lead { color: #3a332c; }
+  .portions {
+    list-style: none;
+    margin: 0 0 12px;
+    padding: 0;
+  }
+  .portions li {
+    display: flex;
+    gap: 10px;
+    align-items: baseline;
+    padding: 7px 0;
+    border-top: 1px solid rgba(42, 36, 28, 0.08);
+    font-size: 15px;
+  }
+  .portions b {
+    flex: none;
+    min-width: 6.6em;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+  }
+  .opts { display: flex; flex-direction: column; gap: 8px; margin-bottom: 4px; }
+  .opt {
+    width: 100%;
+    display: flex;
+    gap: 8px;
+    align-items: flex-start;
+    text-align: left;
+    min-height: 48px;
+    padding: 12px;
+    border-radius: 14px;
+    border: 1.5px solid var(--line);
+    background: #fff;
+    font-size: 15px;
+    line-height: 1.45;
+  }
+  .opt .k { flex: none; font-weight: 700; }
+  .opt span:last-child { flex: 1; min-width: 0; }
+  .opt.on {
+    border-color: var(--pine);
+    background: var(--pine-soft);
+    box-shadow: inset 0 0 0 1px var(--pine);
+  }
+  .chips {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+    margin: 0 0 4px;
+  }
+  .chip {
+    min-height: 48px;
+    padding: 8px 4px;
+    border-radius: 12px;
+    border: 1.5px solid var(--line);
+    background: #fff;
+    font-size: 15px;
+    font-weight: 600;
+  }
+  .chip.on {
+    background: var(--pine);
+    border-color: var(--pine);
+    color: #fbf7f1;
+  }
+  .hintline {
+    margin: 4px 0 8px;
+    font-size: 14px;
+    line-height: 1.5;
+    color: #3f3933;
+  }
+  .check {
+    width: 100%;
+    display: flex;
+    gap: 12px;
+    align-items: flex-start;
+    text-align: left;
+    background: transparent;
+    border: 0;
+    border-radius: 12px;
+    padding: 12px 2px;
+    font-size: 16px;
+    line-height: 1.45;
+  }
+  .check:active:not(:disabled) { background: rgba(42, 36, 28, 0.05); }
+  .check > span { min-width: 0; }
+  .check small {
+    display: block;
+    margin-top: 2px;
+    color: var(--muted);
+    font-size: 13.5px;
+    font-weight: 400;
+  }
+  .box {
+    width: 28px;
+    height: 28px;
+    margin-top: 1px;
+    border-radius: 8px;
+    border: 2px solid var(--ink);
+    display: grid;
+    place-items: center;
+    flex: none;
+  }
+  .box.on { background: var(--pine); border-color: var(--pine); }
+  .box.on::after {
+    content: "";
+    width: 6px;
+    height: 11px;
+    border: solid #fbf7f1;
+    border-width: 0 2.5px 2.5px 0;
+    transform: rotate(45deg) translate(-1px, -2px);
+  }
+  .ghost {
+    width: 100%;
+    min-height: 48px;
+    margin: 4px 0 8px;
+    padding: 10px 12px;
+    border-radius: 12px;
+    border: 1.5px dashed #b9a89a;
+    background: transparent;
+    font-size: 15px;
+  }
+  .card.treat .ghost { border-color: #8a7068; }
+  footer.col {
+    padding-top: 4px;
+    padding-bottom: calc(20px + env(safe-area-inset-bottom));
+  }
+  .foot {
+    margin: 0;
+    color: var(--muted);
+    font-size: 14px;
+    line-height: 1.55;
+  }
+  .foot p { margin: 0 0 8px; }
+  .reset {
+    min-height: 44px;
+    padding: 8px 0;
+    border: 0;
+    background: none;
+    color: #6b645c;
+    font-size: 14px;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+  .noscript {
+    padding: 24px 16px;
+    font-size: 16px;
+  }
+</style>
+</head>
+<body>
+<div id="app"></div>
+<noscript><p class="noscript">请打开浏览器的 JavaScript。这个页面要靠它打卡，并把记录留在这台设备上。</p></noscript>
+<script>
+(function () {
+  var STORAGE_KEY = "meal-habit-checkin-v1";
+  var WEEK_SHORT = ["一", "二", "三", "四", "五", "六", "日"];
+  var WEEK_LONG = ["星期一", "星期二", "星期三", "星期四", "星期五", "星期六", "星期日"];
+  var BREAKFASTS = [
+    { id: "A", text: "自制拿铁 300–350 ml（不加糖）+ 煮红薯或紫薯 150–180 g" },
+    { id: "B", text: "自制拿铁 300–350 ml（不加糖）+ 煮玉米可食部 180–200 g" },
+    { id: "C", text: "自制拿铁 300–350 ml（不加糖）+ 水煮蛋 2 个（可食约 100–120 g）" }
+  ];
+  var PROTEINS = [
+    { id: "shrimp", name: "虾" },
+    { id: "steak", name: "牛排" },
+    { id: "chicken", name: "蒸鸡腿" }
+  ];
+  var HINTS = {
+    range: {
+      shrimp: "估算生重。去壳虾：熟 100–120 g ≈ 生 130–170 g，冷冻带冰衣可以再多一点。",
+      steak: "估算生重。去骨牛排：熟 100–120 g ≈ 生 125–150 g。",
+      chicken: "估算生重。带骨鸡腿：100–120 g 是可食熟肉 ≈ 生带骨 200–250 g（一只中大或两只小）。去骨腿肉生重约 135–170 g。"
+    },
+    about100: {
+      shrimp: "估算生重。去壳虾：熟 100 g ≈ 生 130–140 g。",
+      steak: "估算生重。去骨牛排：熟 100 g ≈ 生 125 g。",
+      chicken: "估算生重。带骨鸡腿：100–120 g 是可食熟肉 ≈ 生带骨 200–250 g（一只中大或两只小）。去骨腿肉生重约 135–170 g。晚餐按大约 100 g 熟重来装。"
+    }
+  };
+  var FIELDS = {
+    breakfastDone: 1, lunchDone: 1, lunchWalk: 1, dinnerDone: 1, dinnerWalk: 1,
+    strength: 1, reduced: 1, prepBreakfast: 1, prepLunch: 1, prepVeg: 1,
+    meal1Done: 1, meal2Done: 1, walkOptional: 1
+  };
+  var PROTEIN_FIELDS = { lunchProtein: 1, dinnerProtein: 1, meal1Protein: 1, meal2Protein: 1 };
+
+  var app = document.getElementById("app");
+  var db = load();
+  var saveError = false;
+  var snap = shanghaiNow();
+  var selected = snap.key;
+  var weekAnchor = mondayOf(selected);
+  var lastKey = snap.key;
+
+  function blank() {
+    return {
+      breakfast: "",
+      breakfastDone: false,
+      lunchProtein: "",
+      lunchDone: false,
+      lunchWalk: false,
+      dinnerProtein: "",
+      dinnerDone: false,
+      dinnerWalk: false,
+      strength: false,
+      reduced: false,
+      prepChoice: "",
+      prepBreakfast: false,
+      prepLunch: false,
+      prepVeg: false,
+      meal1Indulgent: false,
+      meal2Indulgent: false,
+      meal1Protein: "",
+      meal2Protein: "",
+      meal1Done: false,
+      meal2Done: false,
+      walkOptional: false
+    };
+  }
+
+  function load() {
+    try {
+      var raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) return { days: {} };
+      var parsed = JSON.parse(raw);
+      if (!parsed || typeof parsed.days !== "object" || !parsed.days) return { days: {} };
+      return { days: parsed.days };
+    } catch (err) {
+      return { days: {} };
+    }
+  }
+
+  function save() {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(db));
+      saveError = false;
+    } catch (err) {
+      saveError = true;
+    }
+  }
+
+  function get(key) {
+    return Object.assign(blank(), db.days[key] || {});
+  }
+
+  function ensure(key) {
+    var d = Object.assign(blank(), db.days[key] || {});
+    db.days[key] = d;
+    return d;
+  }
+
+  function shanghaiNow(date) {
+    var fmt = new Intl.DateTimeFormat("en-US", {
+      timeZone: "Asia/Shanghai",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: false
+    });
+    var map = {};
+    fmt.formatToParts(date || new Date()).forEach(function (p) {
+      if (p.type !== "literal") map[p.type] = p.value;
+    });
+    var hour = parseInt(map.hour, 10);
+    if (isNaN(hour) || hour === 24) hour = 0;
+    if (map.dayPeriod && /pm/i.test(map.dayPeriod) && hour < 12) hour += 12;
+    if (map.dayPeriod && /am/i.test(map.dayPeriod) && hour === 12) hour = 0;
+    return {
+      key: map.year + "-" + String(map.month).padStart(2, "0") + "-" + String(map.day).padStart(2, "0"),
+      hour: hour,
+      minute: parseInt(map.minute, 10) || 0
+    };
+  }
+
+  function parseUTC(key) {
+    var bits = key.split("-");
+    return new Date(Date.UTC(+bits[0], +bits[1] - 1, +bits[2]));
+  }
+
+  function addDays(key, n) {
+    var dt = parseUTC(key);
+    dt.setUTCDate(dt.getUTCDate() + n);
+    var m = String(dt.getUTCMonth() + 1).padStart(2, "0");
+    var d = String(dt.getUTCDate()).padStart(2, "0");
+    return dt.getUTCFullYear() + "-" + m + "-" + d;
+  }
+
+  function weekdayIndex(key) {
+    return (parseUTC(key).getUTCDay() + 6) % 7;
+  }
+
+  function mondayOf(key) {
+    return addDays(key, -weekdayIndex(key));
+  }
+
+  function formatMD(key) {
+    var bits = key.split("-");
+    return (+bits[1]) + "月" + (+bits[2]) + "日";
+  }
+
+  function formatShort(key) {
+    var bits = key.split("-");
+    return (+bits[1]) + "/" + (+bits[2]);
+  }
+
+  function todayKey() {
+    return shanghaiNow().key;
+  }
+
+  function isFuture(key) {
+    return key > todayKey();
+  }
+
+  function isWeekend(key) {
+    return weekdayIndex(key) >= 5;
+  }
+
+  function weekendPair(key) {
+    var sat = weekdayIndex(key) === 5 ? key : addDays(key, -1);
+    return [sat, addDays(sat, 1)];
+  }
+
+  function progress(key) {
+    var d = get(key);
+    var wd = weekdayIndex(key);
+    var req;
+    if (wd >= 5) {
+      req = [d.meal1Done, d.meal2Done];
+    } else {
+      req = [d.breakfastDone, d.lunchDone, d.dinnerDone, !!(d.dinnerWalk || d.reduced)];
+      if (wd === 1 || wd === 3) req.push(!!(d.strength || d.reduced));
+      if (wd <= 3) req.push(!!d.prepBreakfast);
+    }
+    var done = req.filter(Boolean).length;
+    var started = wd >= 5
+      ? !!(d.meal1Done || d.meal2Done || d.strength || d.reduced || d.walkOptional)
+      : !!(d.breakfastDone || d.lunchDone || d.dinnerDone || d.lunchWalk || d.dinnerWalk || d.strength || d.reduced || d.prepBreakfast || d.prepLunch || d.prepVeg);
+    return { done: done, total: req.length, complete: done === req.length, started: started };
+  }
+
+  function goalLine(key) {
+    var wd = weekdayIndex(key);
+    if (wd >= 5) return "两餐都记上，这一天就算完成。力量在周六日里选一天。";
+    if (wd === 4) return "三餐和晚饭后的步行记上，这一天就算完成。今晚不必按工作日预备。";
+    if (wd === 1 || wd === 3) return "三餐、晚饭后步行、力量，再加上今晚把明天的早餐煮上，这一天就算完成。";
+    return "三餐、晚饭后步行，再加上今晚把明天的早餐煮上，这一天就算完成。";
+  }
+
+  function esc(s) {
+    return String(s).replace(/[&<>"']/g, function (c) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+    });
+  }
+
+  function check(field, label, on, future, detail) {
+    return '<button type="button" class="check" data-act="toggle" data-field="' + field + '" aria-pressed="' + (on ? "true" : "false") + '"' + (future ? " disabled" : "") + '>' +
+      '<span class="box' + (on ? " on" : "") + '" aria-hidden="true"></span>' +
+      '<span>' + esc(label) + (detail ? "<small>" + esc(detail) + "</small>" : "") + "</span></button>";
+  }
+
+  function proteinChips(field, current, hintSet, future) {
+    var html = '<div class="chips">';
+    PROTEINS.forEach(function (p) {
+      html += '<button type="button" class="chip' + (current === p.id ? " on" : "") + '" data-act="protein" data-field="' + field + '" data-val="' + p.id + '" aria-pressed="' + (current === p.id ? "true" : "false") + '"' + (future ? " disabled" : "") + ">" + p.name + "</button>";
+    });
+    html += "</div>";
+    if (current && HINTS[hintSet][current]) html += '<p class="hintline">' + esc(HINTS[hintSet][current]) + "</p>";
+    return html;
+  }
+
+  function breakfastButtons(act, current, future) {
+    var html = '<div class="opts">';
+    BREAKFASTS.forEach(function (b) {
+      html += '<button type="button" class="opt' + (current === b.id ? " on" : "") + '" data-act="' + act + '" data-val="' + b.id + '" aria-pressed="' + (current === b.id ? "true" : "false") + '"' + (future ? " disabled" : "") + '><span class="k">' + b.id + '</span><span>' + esc(b.text) + "</span></button>";
+    });
+    html += "</div>";
+    return html;
+  }
+
+  function portions(rows) {
+    return '<ul class="portions">' + rows.map(function (row) {
+      return "<li><b>" + esc(row[0]) + "</b><span>" + esc(row[1]) + "</span></li>";
+    }).join("") + "</ul>";
+  }
+
+  function findIndulgent(key) {
+    var pair = weekendPair(key);
+    for (var i = 0; i < pair.length; i++) {
+      var d = get(pair[i]);
+      if (d.meal1Indulgent) return { key: pair[i], meal: 1 };
+      if (d.meal2Indulgent) return { key: pair[i], meal: 2 };
+    }
+    return null;
+  }
+
+  function indulgentLabel(found) {
+    return WEEK_LONG[weekdayIndex(found.key)] + (found.meal === 1 ? "第一餐" : "第二餐");
+  }
+
+  function tag(on, text) {
+    return on ? '<span class="tag">' + text + "</span>" : "";
+  }
+
+  function breakfastSection(key, d, future) {
+    var prev = get(addDays(key, -1));
+    var chosen = d.breakfast || (!d.breakfastDone ? prev.prepChoice : "");
+    var note = "拿铁不加糖。下面三份里选今天这一份。";
+    if (prev.prepChoice) {
+      var item = null;
+      BREAKFASTS.forEach(function (b) { if (b.id === prev.prepChoice) item = b; });
+      if (prev.prepBreakfast && item) note = "昨晚已煮好这一份：" + item.text + "。";
+      else if (item) note = "昨晚选的是：" + item.text + "。煮了就按这份吃。";
+    }
+    return '<section class="card" data-section="breakfast"><h2>今早早餐' + tag(d.breakfastDone, "已记") + "</h2><p class=\"lead\">" + esc(note) + "</p>" +
+      breakfastButtons("breakfast", chosen, future) +
+      check("breakfastDone", "早餐吃完了", d.breakfastDone, future) + "</section>";
+  }
+
+  function lunchSection(d, future) {
+    return '<section class="card" data-section="lunch"><h2>午餐' + tag(d.lunchDone, "已记") + '</h2><p class="lead">工作日午餐固定是这一份。虾、牛排、蒸鸡腿轮着吃。</p>' +
+      portions([
+        ["160 g", "已配好的杂粮杂豆饭，熟重"],
+        ["300 g", "蔬菜"],
+        ["100–120 g", "肉或虾，熟重"]
+      ]) +
+      proteinChips("lunchProtein", d.lunchProtein, "range", future) +
+      check("lunchDone", "午餐吃完了", d.lunchDone, future) +
+      check("lunchWalk", "午饭后走了 5–10 分钟", d.lunchWalk, future, "可选，不要求") +
+      "</section>";
+  }
+
+  function dinnerSection(d, future) {
+    return '<section class="card" data-section="dinner"><h2>晚餐' + tag(d.dinnerDone, "已记") + '</h2><p class="lead">晚餐只按这一份，不换套餐。调味清淡。午饭已经有杂粮饭，晚餐默认不加主食。沙拉可以，但要有大约 100 g 蛋白质，不能只有叶子。这餐不要整顿跳过。</p>' +
+      portions([
+        ["约 100 g", "虾、牛排或蒸鸡腿，熟重"],
+        ["250–300 g", "蔬菜"],
+        ["不加", "主食，默认不加"]
+      ]) +
+      proteinChips("dinnerProtein", d.dinnerProtein, "about100", future) +
+      check("dinnerDone", "晚餐吃完了", d.dinnerDone, future) +
+      "</section>";
+  }
+
+  function prepSection(key, d, future) {
+    var wd = weekdayIndex(key);
+    if (wd === 4) {
+      return '<section class="card prep" data-section="prep"><p class="time">周五晚上</p><h2>今晚不必预备' + tag(d.prepBreakfast, "已记") + '</h2><p class="lead">周六日改成一天两餐，今晚不用蒸工作日早餐，也不用装工作日午饭。四餐里最多一餐是放纵餐。真要煮一点红薯、紫薯、玉米或鸡蛋放着，也可以记一笔。</p>' +
+        check("prepBreakfast", "还是煮了一点早餐食材", d.prepBreakfast, future, "可选") +
+        "</section>";
+    }
+    var tomorrow = addDays(key, 1);
+    var when = formatMD(tomorrow) + " " + WEEK_LONG[weekdayIndex(tomorrow)];
+    return '<section class="card prep" data-section="prep"><p class="time">今晚约 21:30</p><h2>预备明天的早餐' + tag(d.prepBreakfast, "已煮") + '</h2><p class="lead">把明天的早餐蒸上或煮上，并设定时器。杂粮杂豆饭可以一次煮 2–3 天。午饭盒按熟饭 160 g + 蔬菜 300 g + 肉或虾 100–120 g 来装。</p>' +
+      '<p class="lead">明天 ' + esc(when) + "，早餐煮哪一份</p>" +
+      breakfastButtons("prep", d.prepChoice, future) +
+      check("prepBreakfast", "明天的早餐已蒸上或煮上，时器已设", d.prepBreakfast, future) +
+      check("prepLunch", "午饭已分装，或米饭够吃 2–3 天", d.prepLunch, future, "熟饭 160 g + 蔬菜 300 g + 肉或虾 100–120 g。米饭够的话也可以勾。") +
+      check("prepVeg", "今天如果买了菜：已洗净并分装", d.prepVeg, future, "可选，不是采购清单") +
+      "</section>";
+  }
+
+  function exerciseSection(key, d, future) {
+    var wd = weekdayIndex(key);
+    var lead;
+    var strength = false;
+    if (wd >= 5) {
+      var pair = weekendPair(key);
+      var other = pair[0] === key ? pair[1] : pair[0];
+      var otherDone = get(other).strength;
+      lead = "两天里选一天做徒手力量，15–20 分钟：深蹲、靠墙俯卧撑、臀桥、提踵、鸟狗。不安排健身房。";
+      if (otherDone) lead += "力量已记在" + WEEK_LONG[weekdayIndex(other)] + "。";
+      else if (wd === 6 && !d.strength && !d.reduced) lead += "到周日了，还没记的话，做了就勾上；状态不好可以不做。";
+      strength = true;
+    } else if (wd === 1 || wd === 3) {
+      lead = "晚饭后步行 15–25 分钟。今天如果做力量，步行大约 10 分钟即可。力量在家徒手 15–20 分钟：深蹲、靠墙俯卧撑、臀桥、提踵、鸟狗。不安排健身房。";
+      strength = true;
+    } else {
+      lead = "晚饭后步行 15–25 分钟。力量不在今天，放在周二、周四和周末其中一天。不安排健身房。";
+    }
+    var html = '<section class="card" data-section="exercise"><h2>活动</h2><p class="lead">' + esc(lead) + "</p>";
+    html += check("reduced", "状态不好：减量或只走路", d.reduced, future, "很累、心悸或关节疼痛时勾这个");
+    if (d.reduced) html += '<p class="hintline">已记下减量或只走路。长时间步行和力量都可以不做。</p>';
+    if (wd >= 5) html += check("walkOptional", "今天散步了", d.walkOptional, future, "可选");
+    else html += check("dinnerWalk", "晚饭后的步行完成了", d.dinnerWalk, future, wd === 1 || wd === 3 ? "平时 15–25 分钟；做了力量的话大约 10 分钟" : "15–25 分钟");
+    if (strength) html += check("strength", "力量训练做了", d.strength, future, "15–20 分钟");
+    html += "</section>";
+    return html;
+  }
+
+  function weekendMeal(key, d, meal, future) {
+    var indulgent = meal === 1 ? d.meal1Indulgent : d.meal2Indulgent;
+    var done = meal === 1 ? d.meal1Done : d.meal2Done;
+    var protein = meal === 1 ? d.meal1Protein : d.meal2Protein;
+    var fieldDone = meal === 1 ? "meal1Done" : "meal2Done";
+    var fieldProtein = meal === 1 ? "meal1Protein" : "meal2Protein";
+    var found = findIndulgent(key);
+    var mine = found && found.key === key && found.meal === meal;
+    var html = '<section class="card' + (indulgent ? " treat" : "") + '" data-section="meal' + meal + '"><h2>第' + (meal === 1 ? "一" : "二") + "餐" + tag(done, "已记") + (indulgent ? tag(true, "放纵餐") : "") + "</h2>";
+    if (indulgent) {
+      html += '<p class="lead">这是本周末唯一的放纵餐。外卖可以，一人份，配一份蔬菜或汤，不喝含糖饮料。</p>';
+      html += portions([
+        ["一人份", "外卖可以，只要自己这份"],
+        ["一份", "蔬菜或汤"],
+        ["不喝", "含糖饮料"]
+      ]);
+      html += '<button type="button" class="ghost" data-act="indulgent-off" data-meal="' + meal + '"' + (future ? " disabled" : "") + ">这餐改回常规</button>";
+    } else {
+      html += '<p class="lead">蛋白质 100–120 g，蔬菜 250–300 g，主食大约 100–150 g。</p>';
+      html += portions([
+        ["100–120 g", "蛋白质，熟重"],
+        ["250–300 g", "蔬菜"],
+        ["100–150 g", "主食"]
+      ]);
+      html += proteinChips(fieldProtein, protein, "range", future);
+      if (found && !mine) {
+        html += '<p class="hintline">放纵餐已用在' + esc(indulgentLabel(found)) + "。</p>";
+        html += '<button type="button" class="ghost" data-act="indulgent" data-meal="' + meal + '"' + (future ? " disabled" : "") + ">把放纵餐改到这餐</button>";
+      } else {
+        html += '<button type="button" class="ghost" data-act="indulgent" data-meal="' + meal + '"' + (future ? " disabled" : "") + ">把这餐标成放纵餐</button>";
+      }
+    }
+    html += check(fieldDone, "这餐吃完了", done, future);
+    html += "</section>";
+    return html;
+  }
+
+  function weekendIntro(key) {
+    var found = findIndulgent(key);
+    var extra = found ? "本周末的放纵餐记在" + indulgentLabel(found) + "。" : "放纵餐还没指定。可以不吃，吃的话只能一餐。";
+    return '<section class="card" data-section="weekend"><h2>今天两餐</h2><p class="lead">周六和周日一天两餐，哪餐早哪餐晚都行。两天一共四餐，只能有一餐是真正的放纵餐。' + esc(extra) + "</p></section>";
+  }
+
+  function header() {
+    var today = todayKey();
+    var wd = weekdayIndex(selected);
+    var p = progress(selected);
+    var kind = wd >= 5 ? "周末" : (wd === 1 || wd === 3 ? "工作日 · 力量" : "工作日");
+    var count = p.complete ? "这一天勾完了" : ("已记 " + p.done + "/" + p.total);
+    var monday = weekAnchor;
+    var sunday = addDays(monday, 6);
+    var nextDisabled = addDays(weekAnchor, 7) > mondayOf(today);
+    var days = "";
+    for (var i = 0; i < 7; i++) {
+      var key = addDays(monday, i);
+      var pr = progress(key);
+      var mark = pr.complete ? "all" : (pr.started ? "some" : "");
+      var status = pr.complete ? "已完成" : (pr.started ? "记了一部分" : "未记");
+      var cls = "day" + (key === today ? " today" : "") + (key === selected ? " selected" : "");
+      days += '<button type="button" class="' + cls + '" data-act="select-day" data-key="' + key + '" aria-label="' + esc(formatMD(key) + " " + WEEK_LONG[i] + " " + status) + '"' + (key === today ? ' aria-current="date"' : "") + ' aria-pressed="' + (key === selected ? "true" : "false") + '">' +
+        '<span class="w">' + WEEK_SHORT[i] + '</span><span class="n">' + (+key.slice(8)) + '</span><span class="mark ' + mark + '"></span></button>';
+    }
+    return '<div class="col"><p class="eyebrow">北京时间</p><h1>' + formatMD(selected) + "</h1>" +
+      '<p class="sub"><span>' + WEEK_LONG[wd] + " · " + kind + '</span><span class="count' + (p.complete ? " done" : "") + '">' + count + "</span></p>" +
+      '<div class="weekbar"><button type="button" data-act="prev-week">上一周</button><span class="range">' + formatShort(monday) + "–" + formatShort(sunday) + '</span><button type="button" data-act="next-week"' + (nextDisabled ? " disabled" : "") + ">下一周</button></div>" +
+      '<div class="days">' + days + "</div></div>";
+  }
+
+  function main() {
+    var today = todayKey();
+    var future = isFuture(selected);
+    var d = get(selected);
+    var html = "";
+    if (selected !== today) {
+      html += '<div class="banner"><span>正在看 ' + esc(formatMD(selected)) + "</span><button type=\"button\" data-act=\"go-today\">回到今天</button></div>";
+    }
+    if (future) html += '<p class="future">这天还没到，只能先看安排。</p>';
+    html += '<p class="goal">' + esc(goalLine(selected)) + "</p>";
+    if (isWeekend(selected)) {
+      html += weekendIntro(selected) + weekendMeal(selected, d, 1, future) + weekendMeal(selected, d, 2, future) + exerciseSection(selected, d, future);
+      return html;
+    }
+    var blocks = {
+      breakfast: breakfastSection(selected, d, future),
+      lunch: lunchSection(d, future),
+      dinner: dinnerSection(d, future),
+      prep: prepSection(selected, d, future),
+      exercise: exerciseSection(selected, d, future)
+    };
+    ["prep", "breakfast", "lunch", "dinner", "exercise"].forEach(function (name) {
+      html += blocks[name];
+    });
+    return html;
+  }
+
+  function footer() {
+    var err = saveError ? "<p>这次没能写进浏览器存储，勾选可能刷新后消失。</p>" : "";
+    return err + "<p>勾选记在这个浏览器里。换浏览器、无痕模式或清除网站数据后，记录会消失。日期按北京时间。</p>" +
+      "<p>本页只是个人打卡备忘，不是医疗建议，不能用来治疗或管理桥本甲状腺炎、多囊卵巢综合征或其他疾病。不舒服就去看医生。</p>" +
+      '<button type="button" class="reset" data-act="reset">清除本机记录</button>';
+  }
+
+  function render(keepScroll) {
+    var y = keepScroll ? window.scrollY : 0;
+    app.innerHTML = '<header class="top">' + header() + "</header><main class=\"col\">" + main() + '</main><footer class="col"><div class="foot">' + footer() + "</div></footer>";
+    window.scrollTo(0, y);
+  }
+
+  function setIndulgent(key, meal) {
+    if (!isWeekend(key) || isFuture(key)) return;
+    var pair = weekendPair(key);
+    pair.forEach(function (k) {
+      var d = ensure(k);
+      d.meal1Indulgent = false;
+      d.meal2Indulgent = false;
+    });
+    var d = ensure(key);
+    if (meal === 1) d.meal1Indulgent = true;
+    else d.meal2Indulgent = true;
+    save();
+    render(true);
+  }
+
+  app.addEventListener("click", function (e) {
+    var el = e.target.closest("[data-act]");
+    if (!el || el.disabled) return;
+    var act = el.getAttribute("data-act");
+    var future = isFuture(selected);
+    if (future && act !== "select-day" && act !== "prev-week" && act !== "next-week" && act !== "go-today" && act !== "reset") return;
+
+    if (act === "select-day") {
+      selected = el.getAttribute("data-key");
+      render(false);
+      return;
+    }
+    if (act === "prev-week") {
+      var off = weekdayIndex(selected);
+      weekAnchor = addDays(weekAnchor, -7);
+      selected = addDays(weekAnchor, off);
+      render(false);
+      return;
+    }
+    if (act === "next-week") {
+      var next = addDays(weekAnchor, 7);
+      if (next > mondayOf(todayKey())) return;
+      var off2 = weekdayIndex(selected);
+      weekAnchor = next;
+      selected = addDays(weekAnchor, off2);
+      render(false);
+      return;
+    }
+    if (act === "go-today") {
+      selected = todayKey();
+      weekAnchor = mondayOf(selected);
+      render(false);
+      return;
+    }
+    if (act === "reset") {
+      if (window.confirm("清除这台设备上的全部打卡记录？此操作不能恢复。")) {
+        db = { days: {} };
+        save();
+        render(false);
+      }
+      return;
+    }
+    if (act === "breakfast") {
+      var val = el.getAttribute("data-val");
+      if (val !== "A" && val !== "B" && val !== "C") return;
+      ensure(selected).breakfast = val;
+      save();
+      render(true);
+      return;
+    }
+    if (act === "prep") {
+      var pval = el.getAttribute("data-val");
+      if (pval !== "A" && pval !== "B" && pval !== "C") return;
+      if (weekdayIndex(selected) > 3) return;
+      ensure(selected).prepChoice = pval;
+      var nextDay = ensure(addDays(selected, 1));
+      if (!nextDay.breakfastDone) nextDay.breakfast = pval;
+      save();
+      render(true);
+      return;
+    }
+    if (act === "protein") {
+      var field = el.getAttribute("data-field");
+      var id = el.getAttribute("data-val");
+      if (!PROTEIN_FIELDS[field]) return;
+      if (id !== "shrimp" && id !== "steak" && id !== "chicken") return;
+      ensure(selected)[field] = id;
+      save();
+      render(true);
+      return;
+    }
+    if (act === "toggle") {
+      var fname = el.getAttribute("data-field");
+      if (!FIELDS[fname]) return;
+      var day = ensure(selected);
+      day[fname] = !day[fname];
+      if (fname === "breakfastDone" && day.breakfastDone && !day.breakfast) {
+        var prevChoice = get(addDays(selected, -1)).prepChoice;
+        if (prevChoice) day.breakfast = prevChoice;
+      }
+      save();
+      render(true);
+      return;
+    }
+    if (act === "indulgent") {
+      setIndulgent(selected, el.getAttribute("data-meal") === "1" ? 1 : 2);
+      return;
+    }
+    if (act === "indulgent-off") {
+      var rec = ensure(selected);
+      rec.meal1Indulgent = false;
+      rec.meal2Indulgent = false;
+      save();
+      render(true);
+    }
+  });
+
+  render(false);
+  setInterval(function () {
+    var now = shanghaiNow();
+    if (now.key !== lastKey) {
+      if (selected === lastKey) {
+        selected = now.key;
+        weekAnchor = mondayOf(selected);
+      }
+      lastKey = now.key;
+      render(true);
+    }
+  }, 30000);
+})();
+</script>
+</body>
+</html>
