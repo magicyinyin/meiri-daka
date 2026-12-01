@@ -125,32 +125,39 @@
     color: var(--muted);
     font-variant-numeric: tabular-nums;
   }
-  .days {
+  .dow, .days {
     display: grid;
     grid-template-columns: repeat(7, minmax(0, 1fr));
     gap: 2px;
-    padding-bottom: 8px;
   }
+  .dow { margin-top: 8px; }
+  .dow span {
+    text-align: center;
+    font-size: 11px;
+    color: var(--muted);
+    line-height: 1.2;
+  }
+  .days { padding-bottom: 8px; }
   .day {
     border: 0;
     background: transparent;
     border-radius: 12px;
-    min-height: 64px;
-    padding: 6px 0 7px;
+    min-height: 44px;
+    padding: 4px 0 5px;
     display: flex;
     flex-direction: column;
     align-items: center;
     justify-content: center;
   }
-  .day .w { font-size: 11px; color: var(--muted); line-height: 1.2; }
   .day .n {
-    font-size: 16px;
+    font-size: 15px;
     font-weight: 700;
     font-variant-numeric: tabular-nums;
-    line-height: 1.3;
+    line-height: 1.2;
   }
   .day.today .n { color: var(--clay); }
   .day.selected { background: rgba(255, 253, 249, 0.9); }
+  .day.outside { opacity: 0.38; }
   .mark {
     width: 7px;
     height: 7px;
@@ -396,6 +403,35 @@
     line-height: 1.55;
   }
   .foot p { margin: 0 0 8px; }
+  .addrow {
+    display: flex;
+    gap: 8px;
+    margin: 0 0 8px;
+  }
+  .addrow input {
+    flex: 1;
+    min-width: 0;
+    min-height: 48px;
+    border-radius: 12px;
+    border: 1.5px solid var(--line);
+    padding: 0 12px;
+    background: #fff;
+    color: var(--ink);
+    font: inherit;
+    font-size: 16px;
+  }
+  .addrow button {
+    flex: none;
+    min-height: 48px;
+    padding: 0 14px;
+    border: 0;
+    border-radius: 12px;
+    background: var(--pine);
+    color: #fbf7f1;
+    font: inherit;
+    font-size: 15px;
+    font-weight: 600;
+  }
   .reset {
     min-height: 44px;
     padding: 8px 0;
@@ -454,7 +490,7 @@
   var saveError = false;
   var snap = shanghaiNow();
   var selected = snap.key;
-  var weekAnchor = mondayOf(selected);
+  var viewMonth = selected.slice(0, 7);
   var lastKey = snap.key;
 
   function blank() {
@@ -479,7 +515,8 @@
       meal2Protein: "",
       meal1Done: false,
       meal2Done: false,
-      walkOptional: false
+      walkOptional: false,
+      extras: []
     };
   }
 
@@ -797,29 +834,124 @@
     return '<section class="card" data-section="weekend"><h2>今天两餐</h2><p class="lead">周六和周日一天两餐，哪餐早哪餐晚都行。两天一共四餐，只能有一餐是真正的放纵餐。' + esc(extra) + "</p></section>";
   }
 
+  function shiftMonth(ym, delta) {
+    var bits = ym.split("-");
+    var dt = new Date(Date.UTC(+bits[0], +bits[1] - 1 + delta, 1));
+    return dt.getUTCFullYear() + "-" + String(dt.getUTCMonth() + 1).padStart(2, "0");
+  }
+
+  function monthGrid(ym) {
+    var start = ym + "-01";
+    var lead = weekdayIndex(start);
+    var first = addDays(start, -lead);
+    var dim = new Date(Date.UTC(+ym.slice(0, 4), +ym.slice(5, 7), 0)).getUTCDate();
+    var count = Math.ceil((lead + dim) / 7) * 7;
+    var keys = [];
+    var i;
+    for (i = 0; i < count; i++) keys.push(addDays(first, i));
+    return keys;
+  }
+
+  function extrasOf(day) {
+    if (!day || !Array.isArray(day.extras)) return [];
+    var out = [];
+    var i;
+    for (i = 0; i < day.extras.length && out.length < 20; i++) {
+      var item = day.extras[i];
+      if (!item || typeof item.title !== "string") continue;
+      var title = item.title.replace(/\s+/g, " ").trim();
+      if (!title) continue;
+      var id = typeof item.id === "string" && item.id.length > 0 && item.id.length < 40 ? item.id : ("x" + i);
+      out.push({ id: id, title: title.slice(0, 40), done: item.done === true });
+    }
+    return out;
+  }
+
   function header() {
     var today = todayKey();
     var wd = weekdayIndex(selected);
     var p = progress(selected);
     var kind = wd >= 5 ? "周末" : (wd === 1 || wd === 3 ? "工作日 · 力量" : "工作日");
     var count = p.complete ? "这一天勾完了" : ("已记 " + p.done + "/" + p.total);
-    var monday = weekAnchor;
-    var sunday = addDays(monday, 6);
-    var nextDisabled = addDays(weekAnchor, 7) > mondayOf(today);
+    var bits = viewMonth.split("-");
+    var label = (+bits[0]) + "年" + (+bits[1]) + "月";
+    var names = "";
+    var n;
+    for (n = 0; n < 7; n++) names += "<span>" + WEEK_SHORT[n] + "</span>";
+    var keys = monthGrid(viewMonth);
     var days = "";
-    for (var i = 0; i < 7; i++) {
-      var key = addDays(monday, i);
+    var i;
+    for (i = 0; i < keys.length; i++) {
+      var key = keys[i];
       var pr = progress(key);
       var mark = pr.complete ? "all" : (pr.started ? "some" : "");
       var status = pr.complete ? "已完成" : (pr.started ? "记了一部分" : "未记");
-      var cls = "day" + (key === today ? " today" : "") + (key === selected ? " selected" : "");
-      days += '<button type="button" class="' + cls + '" data-act="select-day" data-key="' + key + '" aria-label="' + esc(formatMD(key) + " " + WEEK_LONG[i] + " " + status) + '"' + (key === today ? ' aria-current="date"' : "") + ' aria-pressed="' + (key === selected ? "true" : "false") + '">' +
-        '<span class="w">' + WEEK_SHORT[i] + '</span><span class="n">' + (+key.slice(8)) + '</span><span class="mark ' + mark + '"></span></button>';
+      var outside = key.slice(0, 7) !== viewMonth;
+      var cls = "day" + (key === today ? " today" : "") + (key === selected ? " selected" : "") + (outside ? " outside" : "");
+      days += '<button type="button" class="' + cls + '" data-act="select-day" data-key="' + key + '" aria-label="' + esc(formatMD(key) + " " + WEEK_LONG[weekdayIndex(key)] + " " + status) + '"' + (key === today ? ' aria-current="date"' : "") + ' aria-pressed="' + (key === selected ? "true" : "false") + '">' +
+        '<span class="n">' + (+key.slice(8)) + '</span><span class="mark ' + mark + '"></span></button>';
     }
     return '<div class="col"><p class="eyebrow">北京时间</p><h1>' + formatMD(selected) + "</h1>" +
       '<p class="sub"><span>' + WEEK_LONG[wd] + " · " + kind + '</span><span class="count' + (p.complete ? " done" : "") + '">' + count + "</span></p>" +
-      '<div class="weekbar"><button type="button" data-act="prev-week">上一周</button><span class="range">' + formatShort(monday) + "–" + formatShort(sunday) + '</span><button type="button" data-act="next-week"' + (nextDisabled ? " disabled" : "") + ">下一周</button></div>" +
-      '<div class="days">' + days + "</div></div>";
+      '<div class="weekbar"><button type="button" data-act="prev-month">上个月</button><span class="range">' + label + '</span><button type="button" data-act="next-month">下个月</button></div>' +
+      '<div class="dow">' + names + '</div><div class="days">' + days + "</div></div>";
+  }
+
+  function exerciseSettled(key, d) {
+    var wd = weekdayIndex(key);
+    if (d.reduced) return true;
+    if (wd >= 5) return !!d.strength;
+    if (wd === 1 || wd === 3) return !!(d.dinnerWalk && d.strength);
+    return !!d.dinnerWalk;
+  }
+
+  function prepSettled(key, d) {
+    if (weekdayIndex(key) >= 4) return true;
+    return !!d.prepBreakfast;
+  }
+
+  function extraSection(item, future) {
+    var on = item.done === true;
+    return '<section class="card' + (on ? " done" : "") + '" data-section="extra-' + esc(item.id) + '"><h2>' + esc(item.title) + tag(on, "已记") + "</h2>" +
+      '<button type="button" class="check' + (on ? " done" : "") + '" data-act="extra-toggle" data-id="' + esc(item.id) + '" aria-pressed="' + (on ? "true" : "false") + '"' + (future ? " disabled" : "") + '>' +
+      '<span class="box' + (on ? " on" : "") + '" aria-hidden="true"></span><span>这项完成了</span></button>' +
+      '<button type="button" class="ghost" data-act="extra-remove" data-id="' + esc(item.id) + '">去掉这项</button></section>';
+  }
+
+  function adderSection() {
+    return '<section class="card" data-section="adder"><h2>临时任务</h2><p class="lead">只加在这一天，做完会沉到下面。不影响原来的三餐完成数。</p>' +
+      '<div class="addrow"><input data-extra-title maxlength="40" enterkeyhint="done" placeholder="写一项，比如买菜" aria-label="临时任务">' +
+      '<button type="button" data-act="extra-add">加上</button></div></section>';
+  }
+
+  function stackTasks(items, d, future) {
+    var open = [];
+    var shut = [];
+    var i;
+    for (i = 0; i < items.length; i++) {
+      if (items[i].settled) shut.push(items[i].html);
+      else open.push(items[i].html);
+    }
+    var extras = extrasOf(d);
+    for (i = 0; i < extras.length; i++) {
+      var block = extraSection(extras[i], future);
+      if (extras[i].done) shut.push(block);
+      else open.push(block);
+    }
+    open.push(adderSection());
+    return open.concat(shut).join("");
+  }
+
+  function addExtra(title) {
+    title = String(title || "").replace(/\s+/g, " ").trim();
+    if (!title) return;
+    var day = ensure(selected);
+    var list = extrasOf(day);
+    if (list.length >= 20) return;
+    list.push({ id: Date.now().toString(36) + Math.floor(Math.random() * 1000).toString(36), title: title.slice(0, 40), done: false });
+    day.extras = list;
+    save();
+    render(true);
   }
 
   function main() {
@@ -833,33 +965,69 @@
     if (future) html += '<p class="future">这天还没到，只能先看安排。</p>';
     html += '<p class="goal">' + esc(goalLine(selected)) + "</p>";
     if (isWeekend(selected)) {
-      html += weekendIntro(selected) + weekendMeal(selected, d, 1, future) + weekendMeal(selected, d, 2, future) + exerciseSection(selected, d, future);
-      return html;
+      return html + stackTasks([
+        { html: weekendIntro(selected), settled: false },
+        { html: weekendMeal(selected, d, 1, future), settled: !!d.meal1Done },
+        { html: weekendMeal(selected, d, 2, future), settled: !!d.meal2Done },
+        { html: exerciseSection(selected, d, future), settled: exerciseSettled(selected, d) }
+      ], d, future);
     }
-    var blocks = {
-      breakfast: breakfastSection(selected, d, future),
-      lunch: lunchSection(d, future),
-      dinner: dinnerSection(d, future),
-      prep: prepSection(selected, d, future),
-      exercise: exerciseSection(selected, d, future)
-    };
-    ["breakfast", "lunch", "dinner", "prep", "exercise"].forEach(function (name) {
-      html += blocks[name];
-    });
-    return html;
+    return html + stackTasks([
+      { html: breakfastSection(selected, d, future), settled: !!d.breakfastDone },
+      { html: lunchSection(d, future), settled: !!d.lunchDone },
+      { html: dinnerSection(d, future), settled: !!d.dinnerDone },
+      { html: prepSection(selected, d, future), settled: prepSettled(selected, d) },
+      { html: exerciseSection(selected, d, future), settled: exerciseSettled(selected, d) }
+    ], d, future);
   }
 
   function footer() {
     var err = saveError ? "<p>这次没能写进浏览器存储，勾选可能刷新后消失。</p>" : "";
     return err + "<p>勾选记在这个浏览器里。换浏览器、无痕模式或清除网站数据后，记录会消失。日期按北京时间。</p>" +
-      "<p>本页只是个人打卡备忘，不是医疗建议，不能用来治疗或管理桥本甲状腺炎、多囊卵巢综合征或其他疾病。不舒服就去看医生。</p>" +
       '<button type="button" class="reset" data-act="reset">清除本机记录</button>';
   }
 
+  function sectionTops() {
+    var map = {};
+    var nodes = app.querySelectorAll("[data-section]");
+    var i;
+    for (i = 0; i < nodes.length; i++) {
+      map[nodes[i].getAttribute("data-section")] = nodes[i].getBoundingClientRect().top;
+    }
+    return map;
+  }
+
+  function slideSections(before) {
+    if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    var nodes = app.querySelectorAll("[data-section]");
+    var i;
+    for (i = 0; i < nodes.length; i++) {
+      var name = nodes[i].getAttribute("data-section");
+      if (before[name] == null) continue;
+      var dy = before[name] - nodes[i].getBoundingClientRect().top;
+      if (Math.abs(dy) < 2) continue;
+      nodes[i].style.transition = "none";
+      nodes[i].style.transform = "translateY(" + dy + "px)";
+    }
+    requestAnimationFrame(function () {
+      requestAnimationFrame(function () {
+        var again = app.querySelectorAll("[data-section]");
+        var j;
+        for (j = 0; j < again.length; j++) {
+          if (!again[j].style.transform) continue;
+          again[j].style.transition = "transform 0.45s ease";
+          again[j].style.transform = "";
+        }
+      });
+    });
+  }
+
   function render(keepScroll) {
+    var before = keepScroll ? sectionTops() : null;
     var y = keepScroll ? window.scrollY : 0;
     app.innerHTML = '<header class="top">' + header() + "</header><main class=\"col\">" + main() + '</main><footer class="col"><div class="foot">' + footer() + "</div></footer>";
     window.scrollTo(0, y);
+    if (before) slideSections(before);
   }
 
   function setIndulgent(key, meal) {
@@ -882,33 +1050,54 @@
     if (!el || el.disabled) return;
     var act = el.getAttribute("data-act");
     var future = isFuture(selected);
-    if (future && act !== "select-day" && act !== "prev-week" && act !== "next-week" && act !== "go-today" && act !== "reset") return;
+    if (future && act !== "select-day" && act !== "prev-month" && act !== "next-month" && act !== "go-today" && act !== "reset" && act !== "extra-add" && act !== "extra-remove") return;
 
     if (act === "select-day") {
       selected = el.getAttribute("data-key");
+      if (selected.slice(0, 7) !== viewMonth) viewMonth = selected.slice(0, 7);
       render(false);
       return;
     }
-    if (act === "prev-week") {
-      var off = weekdayIndex(selected);
-      weekAnchor = addDays(weekAnchor, -7);
-      selected = addDays(weekAnchor, off);
+    if (act === "prev-month") {
+      viewMonth = shiftMonth(viewMonth, -1);
       render(false);
       return;
     }
-    if (act === "next-week") {
-      var next = addDays(weekAnchor, 7);
-      if (next > mondayOf(todayKey())) return;
-      var off2 = weekdayIndex(selected);
-      weekAnchor = next;
-      selected = addDays(weekAnchor, off2);
+    if (act === "next-month") {
+      viewMonth = shiftMonth(viewMonth, 1);
       render(false);
       return;
     }
     if (act === "go-today") {
       selected = todayKey();
-      weekAnchor = mondayOf(selected);
+      viewMonth = selected.slice(0, 7);
       render(false);
+      return;
+    }
+    if (act === "extra-add") {
+      var field = app.querySelector("[data-extra-title]");
+      addExtra(field ? field.value : "");
+      return;
+    }
+    if (act === "extra-toggle") {
+      var tid = el.getAttribute("data-id");
+      var tday = ensure(selected);
+      var tlist = extrasOf(tday);
+      var ti;
+      for (ti = 0; ti < tlist.length; ti++) {
+        if (tlist[ti].id === tid) tlist[ti].done = !tlist[ti].done;
+      }
+      tday.extras = tlist;
+      save();
+      render(true);
+      return;
+    }
+    if (act === "extra-remove") {
+      var rid = el.getAttribute("data-id");
+      var rday = ensure(selected);
+      rday.extras = extrasOf(rday).filter(function (item) { return item.id !== rid; });
+      save();
+      render(true);
       return;
     }
     if (act === "reset") {
@@ -974,13 +1163,21 @@
     }
   });
 
+  app.addEventListener("keydown", function (e) {
+    if (e.key !== "Enter") return;
+    var input = e.target.closest("[data-extra-title]");
+    if (!input) return;
+    e.preventDefault();
+    addExtra(input.value);
+  });
+
   render(false);
   setInterval(function () {
     var now = shanghaiNow();
     if (now.key !== lastKey) {
       if (selected === lastKey) {
         selected = now.key;
-        weekAnchor = mondayOf(selected);
+        viewMonth = selected.slice(0, 7);
       }
       lastKey = now.key;
       render(true);
