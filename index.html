@@ -265,40 +265,53 @@
     font-size: var(--text-note);
     color: var(--clay);
   }
-  .card {
+  .daily-list {
+    overflow: hidden;
     background: var(--card);
-    border-radius: 18px;
-    padding: 16px 16px 8px;
     border: 1px solid var(--line);
-    margin: 0 0 12px;
+    border-radius: 18px;
   }
-  .time {
-    display: inline-block;
-    margin: 0 0 8px;
-    padding: 3px 8px;
-    border-radius: 999px;
-    background: var(--pine-soft);
-    color: var(--pine);
-    font-size: 0.75rem;
-    font-weight: 600;
-    letter-spacing: 0.04em;
+  .entry + .entry { border-top: 1px solid var(--line); }
+  .entry-main {
+    display: flex;
+    align-items: flex-start;
+    gap: 4px;
+    padding: 5px 10px 5px 14px;
   }
+  .entry-checks { flex: 1; min-width: 0; }
+  .entry-checks .check { align-items: center; font-weight: 550; }
+  .entry-checks .box { border-radius: 50%; }
+  .entry-more {
+    min-height: 44px;
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 4px 8px;
+    border: 0;
+    background: transparent;
+    color: var(--muted);
+    font-size: var(--text-note);
+  }
+  .entry-more:only-child { width: 100%; justify-content: space-between; }
+  .entry-more i {
+    width: 6px;
+    height: 6px;
+    border: solid currentColor;
+    border-width: 0 1.5px 1.5px 0;
+    transform: rotate(45deg) translateY(-2px);
+  }
+  .entry-more[aria-expanded="true"] i { transform: rotate(225deg); }
+  .entry-detail {
+    background: #fafafd;
+    border-top: 1px solid var(--line);
+    padding: 14px 16px;
+  }
+  .entry-detail > :last-child { margin-bottom: 0; }
   h2 {
     margin: 0 0 6px;
     font-size: var(--text-heading);
     line-height: 1.3;
     font-weight: 700;
-  }
-  .tag {
-    display: inline-block;
-    margin-left: 6px;
-    padding: 1px 7px;
-    border-radius: 999px;
-    background: var(--pine-soft);
-    color: var(--pine);
-    font-size: 0.75rem;
-    font-weight: 600;
-    vertical-align: 2px;
   }
   .lead {
     margin: 0 0 12px;
@@ -411,26 +424,6 @@
     text-decoration-thickness: 1.5px;
     text-decoration-color: rgba(78, 73, 67, 0.9);
   }
-  .card.done > h2,
-  .card.done > .lead,
-  .card.done > .time,
-  .card.done > .portions,
-  .card.done .opt.on,
-  .card.done > .hintline {
-    color: var(--muted);
-    text-decoration: line-through;
-    text-decoration-thickness: 1.5px;
-    text-decoration-color: rgba(78, 73, 67, 0.9);
-  }
-  .card.done .tag {
-    color: var(--pine);
-    text-decoration: none;
-  }
-  .card.done .chip.on {
-    text-decoration: line-through;
-    text-decoration-thickness: 1.5px;
-    text-decoration-color: #ffffff;
-  }
   .box {
     width: 22px;
     height: 22px;
@@ -512,7 +505,7 @@
     text-underline-offset: 3px;
   }
   @media (max-width: 359px) {
-    .card { padding-inline: 12px; }
+    .entry-detail { padding-inline: 12px; }
     .portions li { gap: 8px; }
     .portions b { width: 5.5em; }
   }
@@ -564,6 +557,7 @@
   var saveError = false;
   var snap = shanghaiNow();
   var selected = snap.key;
+  var expandedEntry = "";
   var lastKey = snap.key;
 
   function blank() {
@@ -774,8 +768,14 @@
     return WEEK_LONG[weekdayIndex(found.key)] + (found.meal === 1 ? "第一餐" : "第二餐");
   }
 
-  function tag(on, text) {
-    return on ? '<span class="tag">' + text + "</span>" : "";
+  function dailyEntry(id, title, actions, detail) {
+    var expanded = expandedEntry === id;
+    var toggle = '<button type="button" class="entry-more" data-act="entry-details" data-entry="' + id +
+      '" aria-controls="detail-' + id + '" aria-label="' + esc(title + "详情") + '" aria-expanded="' + expanded + '">' +
+      (actions ? "详情" : esc(title)) + '<i aria-hidden="true"></i></button>';
+    return '<section class="entry" data-section="' + id + '"><div class="entry-main">' +
+      (actions ? '<div class="entry-checks">' + actions + '</div>' : "") + toggle + '</div>' +
+      '<div class="entry-detail" id="detail-' + id + '"' + (expanded ? "" : " hidden") + '>' + detail + '</div></section>';
   }
 
   function breakfastSection(key, d, future) {
@@ -788,52 +788,45 @@
       if (prev.prepBreakfast && item) note = "昨晚已煮好这一份：" + item.text + "。";
       else if (item) note = "昨晚选的是：" + item.text + "。煮了就按这份吃。";
     }
-    return '<section class="card' + (d.breakfastDone ? " done" : "") + '" data-section="breakfast"><h2>今早早餐' + tag(d.breakfastDone, "已记") + "</h2><p class=\"lead\">" + esc(note) + "</p>" +
-      breakfastButtons("breakfast", chosen, future) +
-      check("breakfastDone", "早餐吃完了", d.breakfastDone, future) + "</section>";
+    return dailyEntry("breakfast", "早餐", check("breakfastDone", "早餐", d.breakfastDone, future),
+      '<p class="lead">' + esc(note) + '</p>' + breakfastButtons("breakfast", chosen, future));
   }
 
   function lunchSection(d, future) {
-    return '<section class="card' + (d.lunchDone ? " done" : "") + '" data-section="lunch"><h2>午餐' + tag(d.lunchDone, "已记") + '</h2><p class="lead">工作日午餐固定是这一份。虾、牛排、蒸鸡腿轮着吃。</p>' +
+    return dailyEntry("lunch", "午餐", check("lunchDone", "午餐", d.lunchDone, future),
+      '<p class="lead">工作日午餐固定是这一份。虾、牛排、蒸鸡腿轮着吃。</p>' +
       portions([
         ["160 g", "已配好的杂粮杂豆饭，熟重"],
         ["300 g", "蔬菜"],
         ["100–120 g", "肉或虾，熟重"]
-      ]) +
-      proteinChips("lunchProtein", d.lunchProtein, "range", future) +
-      check("lunchDone", "午餐吃完了", d.lunchDone, future) +
-      check("lunchWalk", "午饭后走了 5–10 分钟", d.lunchWalk, future, "可选，不要求") +
-      "</section>";
+      ]) + proteinChips("lunchProtein", d.lunchProtein, "range", future) +
+      check("lunchWalk", "午饭后走了 5–10 分钟", d.lunchWalk, future, "可选"));
   }
 
   function dinnerSection(d, future) {
-    return '<section class="card' + (d.dinnerDone ? " done" : "") + '" data-section="dinner"><h2>晚餐' + tag(d.dinnerDone, "已记") + '</h2><p class="lead">晚餐只按这一份，不换套餐。调味清淡。午饭已经有杂粮饭，晚餐默认不加主食。沙拉可以，但要有大约 100 g 蛋白质，不能只有叶子。这餐不要整顿跳过。</p>' +
+    return dailyEntry("dinner", "晚餐", check("dinnerDone", "晚餐", d.dinnerDone, future),
+      '<p class="lead">晚餐只按这一份，不换套餐。调味清淡。午饭已经有杂粮饭，晚餐默认不加主食。沙拉可以，但要有大约 100 g 蛋白质，不能只有叶子。这餐不要整顿跳过。</p>' +
       portions([
         ["约 100 g", "虾、牛排或蒸鸡腿，熟重"],
         ["250–300 g", "蔬菜"],
         ["不加", "主食，默认不加"]
-      ]) +
-      proteinChips("dinnerProtein", d.dinnerProtein, "about100", future) +
-      check("dinnerDone", "晚餐吃完了", d.dinnerDone, future) +
-      "</section>";
+      ]) + proteinChips("dinnerProtein", d.dinnerProtein, "about100", future));
   }
 
   function prepSection(key, d, future) {
-    var wd = weekdayIndex(key);
-    if (wd === 4) {
-      return '<section class="card prep" data-section="prep"><p class="time">周五晚上</p><h2>今晚不必预备' + tag(d.prepBreakfast, "已记") + '</h2><p class="lead">周六日改成一天两餐，今晚不用蒸工作日早餐，也不用装工作日午饭。四餐里最多一餐是放纵餐。真要煮一点红薯、紫薯、玉米或鸡蛋放着，也可以记一笔。</p>' +
-        check("prepBreakfast", "还是煮了一点早餐食材", d.prepBreakfast, future, "可选") +
-        "</section>";
+    if (weekdayIndex(key) === 4) {
+      return dailyEntry("prep", "周五备餐（可选）", "",
+        '<p class="lead">周末每天两餐，今晚可以省去备餐。煮了红薯、紫薯、玉米或鸡蛋，也可以记一笔。</p>' +
+        check("prepBreakfast", "煮了早餐食材", d.prepBreakfast, future));
     }
     var tomorrow = addDays(key, 1);
     var when = formatMD(tomorrow) + " " + WEEK_LONG[weekdayIndex(tomorrow)];
-    return '<section class="card prep' + (d.prepBreakfast ? " done" : "") + '" data-section="prep"><p class="time">今晚约 21:30</p><h2>预备明天的早餐' + tag(d.prepBreakfast, "已煮") + '</h2><p class="lead">把明天的早餐蒸上或煮上，并设定时器。杂粮杂豆饭可以一次煮 2–3 天。午饭盒按熟饭 160 g + 蔬菜 300 g + 肉或虾 100–120 g 来装。</p>' +
-      '<p class="lead">明天 ' + esc(when) + "，早餐煮哪一份</p>" +
+    return dailyEntry("prep", "预备明早的早餐", check("prepBreakfast", "预备明早的早餐", d.prepBreakfast, future),
+      '<p class="lead">今晚约 21:30，把明天的早餐蒸上或煮上，并设定时器。杂粮杂豆饭可以一次煮 2–3 天。</p>' +
+      '<p class="lead">明天 ' + esc(when) + '，早餐煮哪一份</p>' +
       breakfastButtons("prep", d.prepChoice, future) +
-      check("prepBreakfast", "明天的早餐已蒸上或煮上，时器已设", d.prepBreakfast, future) +
       check("prepLunch", "午饭已分装，或米饭够吃 2–3 天", d.prepLunch, future, "熟饭 160 g + 蔬菜 300 g + 肉或虾 100–120 g。米饭够的话也可以勾。") +
-      check("prepVeg", "今天如果买了菜：已洗净并分装", d.prepVeg, future, "可选，不是采购清单") +
-      "</section>";
+      check("prepVeg", "买来的菜已洗净并分装", d.prepVeg, future, "可选"));
   }
 
   function exerciseSection(key, d, future) {
@@ -854,14 +847,14 @@
     } else {
       lead = "晚饭后步行 15–25 分钟。力量不在今天，放在周二、周四和周末其中一天。不安排健身房。";
     }
-    var html = '<section class="card" data-section="exercise"><h2>活动</h2><p class="lead">' + esc(lead) + "</p>";
-    html += check("reduced", "状态不好：减量或只走路", d.reduced, future, "很累、心悸或关节疼痛时勾这个");
-    if (d.reduced) html += '<p class="hintline">已记下减量或只走路。长时间步行和力量都可以不做。</p>';
-    if (wd >= 5) html += check("walkOptional", "今天散步了", d.walkOptional, future, "可选");
-    else html += check("dinnerWalk", "晚饭后的步行完成了", d.dinnerWalk, future, wd === 1 || wd === 3 ? "平时 15–25 分钟；做了力量的话大约 10 分钟" : "15–25 分钟");
-    if (strength) html += check("strength", "力量训练做了", d.strength, future, "15–20 分钟");
-    html += "</section>";
-    return html;
+    var walk = wd >= 5 ? check("walkOptional", "今天散步了", d.walkOptional, future) :
+      check("dinnerWalk", "晚饭后步行", d.dinnerWalk, future);
+    var training = strength ? check("strength", "力量训练", d.strength, future) : "";
+    var reduced = check("reduced", "今天减量或只走路", d.reduced, future);
+    var detail = '<p class="lead">' + esc(lead) + '</p>';
+    if (wd >= 5) return dailyEntry("exercise", "周末活动（可选）", "", detail + walk + training + reduced);
+    if (d.reduced) return dailyEntry("exercise", "活动", reduced, detail + walk + training);
+    return dailyEntry("exercise", "活动", walk + training, detail + check("reduced", "今天减量或只走路", false, future, "很累、心悸或关节疼痛时可选"));
   }
 
   function weekendMeal(key, d, meal, future) {
@@ -872,7 +865,8 @@
     var fieldProtein = meal === 1 ? "meal1Protein" : "meal2Protein";
     var found = findIndulgent(key);
     var mine = found && found.key === key && found.meal === meal;
-    var html = '<section class="card' + (indulgent ? " treat" : "") + (done ? " done" : "") + '" data-section="meal' + meal + '"><h2>第' + (meal === 1 ? "一" : "二") + "餐" + tag(done, "已记") + (indulgent ? tag(true, "放纵餐") : "") + "</h2>";
+    var title = meal === 1 ? "第一餐" : "第二餐";
+    var html = "";
     if (indulgent) {
       html += '<p class="lead">这是本周末唯一的放纵餐。外卖可以，一人份，配一份蔬菜或汤，不喝含糖饮料。</p>';
       html += portions([
@@ -882,7 +876,7 @@
       ]);
       html += '<button type="button" class="ghost" data-act="indulgent-off" data-meal="' + meal + '"' + (future ? " disabled" : "") + ">这餐改回常规</button>";
     } else {
-      html += '<p class="lead">蛋白质 100–120 g，蔬菜 250–300 g，主食大约 100–150 g。</p>';
+      html += '<p class="lead">周末每天两餐，早晚顺序不限。两天四餐中最多一餐可标为放纵餐。</p>';
       html += portions([
         ["100–120 g", "蛋白质，熟重"],
         ["250–300 g", "蔬菜"],
@@ -896,15 +890,7 @@
         html += '<button type="button" class="ghost" data-act="indulgent" data-meal="' + meal + '"' + (future ? " disabled" : "") + ">把这餐标成放纵餐</button>";
       }
     }
-    html += check(fieldDone, "这餐吃完了", done, future);
-    html += "</section>";
-    return html;
-  }
-
-  function weekendIntro(key) {
-    var found = findIndulgent(key);
-    var extra = found ? "本周末的放纵餐记在" + indulgentLabel(found) + "。" : "放纵餐还没指定。可以不吃，吃的话只能一餐。";
-    return '<section class="card" data-section="weekend"><h2>今天两餐</h2><p class="lead">周六和周日一天两餐，哪餐早哪餐晚都行。两天一共四餐，只能有一餐是真正的放纵餐。' + esc(extra) + "</p></section>";
+    return dailyEntry("meal" + meal, title, check(fieldDone, title + (indulgent ? " · 放纵餐" : ""), done, future), html);
   }
 
   function extrasOf(day) {
@@ -948,7 +934,7 @@
       '<p class="sub"><span>' + WEEK_LONG[wd] + " · " + kind + '</span><span class="count' + (p.complete ? " done" : "") + '">' + count + "</span></p>" +
       '<div class="progress-track" aria-hidden="true"><span style="width:' + (p.done / p.total * 100) + '%"></span></div>' +
       '<div class="week-actions"><details data-week' + (weekOpen ? " open" : "") + '><summary>查看本周</summary>' +
-      '<div class="range">' + label + '</div><div class="dow">' + names + '</div><div class="days">' + days + '</div></details>' +
+      '<div class="range">' + label + '</div><div class="dow">' + names + '</div><div class="days">' + days + '</div><p class="goal">' + esc(goalLine(selected)) + '</p></details>' +
       (selected === today ? "" : '<button type="button" data-act="go-today">回到今天</button>') + "</div></div>";
   }
 
@@ -1000,7 +986,7 @@
       if (items[i].settled) shut.push(items[i].html);
       else open.push(items[i].html);
     }
-    return open.concat(shut).join("");
+    return '<div class="daily-list">' + open.concat(shut).join("") + '</div>';
   }
 
   function addExtra(title) {
@@ -1020,10 +1006,9 @@
     var d = get(selected);
     var html = "";
     if (future) html += '<p class="future">这天还没到，只能先看安排。</p>';
-    html += '<p class="goal">' + esc(goalLine(selected)) + "</p>";
+
     if (isWeekend(selected)) {
       return html + stackTasks([
-        { html: weekendIntro(selected), settled: false },
         { html: weekendMeal(selected, d, 1, future), settled: !!d.meal1Done },
         { html: weekendMeal(selected, d, 2, future), settled: !!d.meal2Done },
         { html: exerciseSection(selected, d, future), settled: exerciseSettled(selected, d) }
@@ -1108,15 +1093,31 @@
     if (!el || el.disabled) return;
     var act = el.getAttribute("data-act");
     var future = isFuture(selected);
+    if (act === "entry-details") {
+      var id = el.getAttribute("data-entry");
+      var previous = app.querySelector(".entry-more[aria-expanded=true]");
+      if (previous) {
+        previous.setAttribute("aria-expanded", "false");
+        document.getElementById(previous.getAttribute("aria-controls")).hidden = true;
+      }
+      expandedEntry = previous === el ? "" : id;
+      if (expandedEntry) {
+        el.setAttribute("aria-expanded", "true");
+        document.getElementById(el.getAttribute("aria-controls")).hidden = false;
+      }
+      return;
+    }
     if (future && act !== "select-day" && act !== "go-today" && act !== "reset") return;
 
     if (act === "select-day") {
+      expandedEntry = "";
       selected = el.getAttribute("data-key");
       render(false);
       app.querySelector("[data-week] summary").focus();
       return;
     }
     if (act === "go-today") {
+      expandedEntry = "";
       selected = todayKey();
       render(false);
       app.querySelector("[data-week] summary").focus();
@@ -1193,6 +1194,7 @@
       if (!FIELDS[fname]) return;
       var day = ensure(selected);
       day[fname] = !day[fname];
+      if (el.closest(".entry-main")) expandedEntry = "";
       if (fname === "breakfastDone" && day.breakfastDone && !day.breakfast) {
         var prevChoice = get(addDays(selected, -1)).prepChoice;
         if (prevChoice) day.breakfast = prevChoice;
@@ -1225,6 +1227,7 @@
     var now = shanghaiNow();
     if (now.key !== lastKey) {
       if (selected === lastKey || mondayOf(selected) !== mondayOf(now.key)) {
+        expandedEntry = "";
         selected = now.key;
       }
       lastKey = now.key;
