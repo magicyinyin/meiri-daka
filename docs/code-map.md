@@ -8,7 +8,7 @@
 | 北京时间 | `function shanghaiNow` |
 | 这一天算不算完成 | `function progress` |
 | 周历中的当日完成条件 | `function goalLine` |
-| 首页项目、按时段选择与当天安排 | `CARDS`、`focusField`、`focusCard`、`main` |
+| 首页项目、固定顺序与当天安排 | `CARDS`、`focusField`、`focusCard`、`main` |
 | 早餐、午餐、晚餐 | `breakfastSection`、`lunchSection`、`dinnerSection` |
 | 今晚预备 | `function prepSection` |
 | 周末两餐和放纵餐 | `weekendMeal`、`setIndulgent` |

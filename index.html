@@ -644,6 +644,7 @@
       chicken: "估算生重。带骨鸡腿：100–120 g 是可食熟肉 ≈ 生带骨 200–250 g（一只中大或两只小）。去骨腿肉生重约 135–170 g。晚餐按大约 100 g 熟重来装。"
     }
   };
+  var LUNCH_ACTIVITY_START = "2026-12-02";
   var FIELDS = {
     breakfastDone: 1, lunchDone: 1, lunchWalk: 1, dinnerDone: 1, dinnerWalk: 1,
     strength: 1, reduced: 1, prepBreakfast: 1, prepLunch: 1, prepVeg: 1,
@@ -723,23 +724,14 @@
       timeZone: "Asia/Shanghai",
       year: "numeric",
       month: "2-digit",
-      day: "2-digit",
-      hour: "2-digit",
-      minute: "2-digit",
-      hour12: false
+      day: "2-digit"
     });
     var map = {};
     fmt.formatToParts(date || new Date()).forEach(function (p) {
       if (p.type !== "literal") map[p.type] = p.value;
     });
-    var hour = parseInt(map.hour, 10);
-    if (isNaN(hour) || hour === 24) hour = 0;
-    if (map.dayPeriod && /pm/i.test(map.dayPeriod) && hour < 12) hour += 12;
-    if (map.dayPeriod && /am/i.test(map.dayPeriod) && hour === 12) hour = 0;
     return {
-      key: map.year + "-" + String(map.month).padStart(2, "0") + "-" + String(map.day).padStart(2, "0"),
-      hour: hour,
-      minute: parseInt(map.minute, 10) || 0
+      key: map.year + "-" + String(map.month).padStart(2, "0") + "-" + String(map.day).padStart(2, "0")
     };
   }
 
@@ -794,7 +786,9 @@
   function requiredFields(key) {
     var wd = weekdayIndex(key);
     if (wd >= 5) return ["meal1Done", "meal2Done"];
-    var fields = ["breakfastDone", "lunchDone", "dinnerDone", "dinnerWalk"];
+    var fields = ["breakfastDone", "lunchDone"];
+    if (key >= LUNCH_ACTIVITY_START) fields.push("lunchWalk");
+    fields.push("dinnerDone", "dinnerWalk");
     if (wd === 1 || wd === 3) fields.push("strength");
     if (wd < 4) fields.push("prepBreakfast");
     return fields;
@@ -818,9 +812,10 @@
   function goalLine(key) {
     var wd = weekdayIndex(key);
     if (wd >= 5) return "两餐都记上，这一天就算完成。力量在周六日里选一天。";
-    if (wd === 4) return "三餐和晚饭后的步行记上，这一天就算完成。今晚不必按工作日预备。";
-    if (wd === 1 || wd === 3) return "三餐、晚饭后步行、力量，再加上今晚把明天的早餐煮上，这一天就算完成。";
-    return "三餐、晚饭后步行，再加上今晚把明天的早餐煮上，这一天就算完成。";
+    var activities = key >= LUNCH_ACTIVITY_START ? "午饭后活动、晚饭后活动" : "晚饭后活动";
+    var strength = wd === 1 || wd === 3 ? "、力量训练" : "";
+    var prep = wd < 4 ? "，最后准备明早的早餐" : "";
+    return "今天要记录三餐、" + activities + strength + prep + "。";
   }
 
   function esc(s) {
@@ -887,14 +882,15 @@
     return '<p class="lead">' + esc(note) + '</p>' + breakfastButtons("breakfast", chosen, future);
   }
 
-  function lunchSection(d, future) {
-    return '<p class="lead">工作日午餐固定是这一份。虾、牛排、蒸鸡腿轮着吃。</p>' +
+  function lunchSection(key, d, future) {
+    var html = '<p class="lead">工作日午餐固定是这一份。虾、牛排、蒸鸡腿轮着吃。</p>' +
       portions([
         ["160 g", "已配好的杂粮杂豆饭，熟重"],
         ["300 g", "蔬菜"],
         ["100–120 g", "肉或虾，熟重"]
-      ]) + proteinChips("lunchProtein", d.lunchProtein, "range", future) +
-      check("lunchWalk", "午饭后走了 5–10 分钟", d.lunchWalk, future, "可选");
+      ]) + proteinChips("lunchProtein", d.lunchProtein, "range", future);
+    if (key < LUNCH_ACTIVITY_START) html += check("lunchWalk", "午饭后走了 5–10 分钟", d.lunchWalk, future, "可选");
+    return html;
   }
 
   function dinnerSection(d, future) {
@@ -1058,14 +1054,15 @@
   }
 
   var CARDS = {
-    breakfastDone: { title: "早餐", hour: 0, action: "早餐吃好了", detail: "查看早餐搭配" },
-    lunchDone: { title: "午餐", hour: 11, action: "午餐吃好了", detail: "查看午餐搭配" },
-    dinnerDone: { title: "晚餐", hour: 17, action: "晚餐吃好了", detail: "查看晚餐搭配" },
-    dinnerWalk: { title: "饭后步行", hour: 19, action: "走完了", note: "晚饭后走 15–25 分钟。", detail: "查看活动安排" },
-    strength: { title: "力量训练", hour: 20, action: "练完了", note: "在家练 15–20 分钟。", detail: "查看活动安排" },
-    prepBreakfast: { title: "准备明早的早餐", hour: 21, action: "早餐备好了", note: "把明早的食材蒸上或煮上，设好定时器。", detail: "选择明早的搭配" },
-    meal1Done: { title: "第一餐", hour: 0, action: "这餐吃好了", detail: "查看餐食安排" },
-    meal2Done: { title: "第二餐", hour: 17, action: "这餐吃好了", detail: "查看餐食安排" },
+    breakfastDone: { title: "早餐", action: "早餐吃好了", detail: "查看早餐搭配" },
+    lunchDone: { title: "午餐", action: "午餐吃好了", detail: "查看午餐搭配" },
+    lunchWalk: { title: "午饭后活动", action: "午饭后动过了", note: "按你的安排，午饭后走 5–10 分钟。" },
+    dinnerDone: { title: "晚餐", action: "晚餐吃好了", detail: "查看晚餐搭配" },
+    dinnerWalk: { title: "晚饭后活动", action: "晚饭后动过了", note: "晚饭后走 15–25 分钟。", detail: "查看活动安排" },
+    strength: { title: "力量训练", action: "练完了", note: "在家练 15–20 分钟。", detail: "查看活动安排" },
+    prepBreakfast: { title: "准备明早的早餐", action: "早餐备好了", note: "把明早的食材蒸上或煮上，设好定时器。", detail: "选择明早的搭配" },
+    meal1Done: { title: "第一餐", action: "这餐吃好了", detail: "查看餐食安排" },
+    meal2Done: { title: "第二餐", action: "这餐吃好了", detail: "查看餐食安排" },
     fridayPrep: { title: "周五备餐" },
     weekendActivity: { title: "周末活动" }
   };
@@ -1093,7 +1090,7 @@
   function cardDetail(field, d, future) {
     switch (field) {
       case "breakfastDone": return breakfastSection(selected, d, future);
-      case "lunchDone": return lunchSection(d, future);
+      case "lunchDone": return lunchSection(selected, d, future);
       case "dinnerDone": return dinnerSection(d, future);
       case "prepBreakfast":
       case "fridayPrep": return prepSection(selected, d, future);
@@ -1106,15 +1103,7 @@
   function focusField(fields, d) {
     if (fields.indexOf(pickedField) !== -1) return pickedField;
     var required = requiredFields(selected);
-    var now = shanghaiNow();
-    var start = 0;
-    if (selected === now.key) {
-      required.forEach(function (field, index) {
-        if (CARDS[field].hour <= now.hour) start = index;
-      });
-    }
-    var order = required.slice(start).concat(required.slice(0, start));
-    return order.find(function (field) { return !satisfied(field, d); }) || "";
+    return required.find(function (field) { return !satisfied(field, d); }) || "";
   }
 
   function focusCard(field, d, future, detailsOpen) {
@@ -1135,7 +1124,7 @@
         html += '<button type="button" class="focus-primary" data-act="focus-toggle" data-field="' + (reduced ? "reduced" : field) + '">' +
           (reduced ? "撤销减量" : done ? "撤销这项打卡" : card.action) + '</button>';
       }
-      html += '<details data-focus-details' + (detailsOpen ? " open" : "") + '><summary>' + card.detail + '</summary><div class="focus-details">' +
+      if (card.detail) html += '<details data-focus-details' + (detailsOpen ? " open" : "") + '><summary>' + card.detail + '</summary><div class="focus-details">' +
         cardDetail(field, d, future) + '</div></details>';
     } else {
       html += '<div class="focus-details">' + cardDetail(field, d, future) + '</div>';
