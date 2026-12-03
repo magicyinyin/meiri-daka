@@ -81,6 +81,8 @@
           backupCheck(value && typeof value.title === "string" && value.title.length <= 120 &&
             typeof value.body === "string" && value.body.length <= 3000 && (value.title.trim() || value.body.trim()) &&
             Object.keys(value).every(k => k === "title" || k === "body"));
+        } else if (field === "weatherStamp") {
+          backupCheck(typeof value === "string" && /^[晴大部朗多云阴雾毛雨雪阵雷]+ · -?\d{1,2}°C$/.test(value) && value.length < 25);
         } else if (field === "journalNote") {
           backupCheck(typeof value === "string" && value.length <= 300);
         } else if (field === "extras") {

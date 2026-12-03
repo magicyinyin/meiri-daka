@@ -7,6 +7,7 @@ var bookMode = "days";
 var bookRenderVersion = 0;
 var bookDispose = null;
 var bookAccountKey;
+var journalReadingDay = "";
 var bookNoteDrafts = new Map();
 var bookNotice = "";
 var bookIcons = {
@@ -80,6 +81,7 @@ function bookProfile() {
     '<button class="book-button" data-act="book-export">导出本机手账</button>';
   return '<main class="book-main"><h1 class="book-heading">我的</h1><section class="account-card">' + login +
     '<p class="book-notice" role="status" data-cloud-status></p></section>' + planEditorSection() +
+    (weatherEnabled() ? '<button type="button" class="book-button" data-act="weather-off">关闭本机自动天气</button>' : '') +
     '<details class="account-card"><summary>手账数据</summary>' + data +
     '<p><button class="reset" data-act="reset">' + (cloudMode ? '清空我的云端手账' : '清除本机记录') + '</button></p></details>' +
     '<p class="book-notice" role="status" data-book-status></p></main>';
@@ -106,7 +108,7 @@ function bookCloudStatus() {
 }
 
 async function bookDrawDays(container, stamp) {
-  var notes = {}, memos = {};
+  var notes = {}, memos = {}, weather = {};
   var photos = [], imageReadFailed = false;
   try {
     photos = cloudMode ? await cloudJournalEntries() : await listGuestStickerEntries();
@@ -119,6 +121,7 @@ async function bookDrawDays(container, stamp) {
   });
   Object.entries(db.days).forEach(function (pair) {
     var day = pair[0], record = pair[1];
+    if (record.weatherStamp) weather[day] = record.weatherStamp;
     notes[day] = record.journalNote || "";
     memos[day] = memoDayEntries(day, record);
     var fields = new Set(agendaFields(day));
@@ -138,7 +141,7 @@ async function bookDrawDays(container, stamp) {
       bySlot.set(slot,entry);
     });
   });
-  var dispose = await renderJournal(container, Array.from(bySlot.values()), { today:todayKey(), notes:notes, memos:memos, catStickers:Object.values(STICKERS) });
+  var dispose = await renderJournal(container, Array.from(bySlot.values()), { today:todayKey(), weather:weather, onWeather:function () { if (weatherEnabled() || confirm("开启当地天气？会使用保留一位小数的大致位置向 Open-Meteo 查询天气。手账仅保存天气和温度，可以在「我的」关闭。")) captureDayWeather(true); }, initialDay:journalReadingDay, onDay:function (day) { journalReadingDay = day; }, notes:notes, memos:memos, catStickers:Object.values(STICKERS) });
   if (stamp !== bookRenderVersion) { dispose(); return; }
   bookDispose = dispose;
   if (imageReadFailed) {
@@ -149,6 +152,7 @@ async function bookDrawDays(container, stamp) {
 }
 
 function renderBook(keepScroll) {
+  if (weatherRequests) captureDayWeather(false);
   var y = keepScroll ? window.scrollY : 0;
   var weekOpen = keepScroll && app.querySelector("[data-week][open]");
   var details = keepScroll && app.querySelector("[data-focus-details][open]");
@@ -179,6 +183,7 @@ function renderBook(keepScroll) {
 
 function handleBookAction(el) {
   var action = el.dataset.act;
+  if (action === "weather-off") { localStorage.removeItem(weatherSetting()); renderBook(true); return true; }
   if (action === "refresh-cloud" && cloudMode) {
     refreshCloud().then(function (ok) {
       if (ok) { bookNotice = "已同步最新记录"; renderBook(true); }
@@ -260,7 +265,7 @@ function startBook() {
     window.addEventListener("daka-cloud-state",function () {
       var key = cloudState + ":" + (cloudUser ? cloudUser.id : "");
       if (bookAccountKey !== key) {
-        bookAccountKey = key; bookNoteDrafts.clear(); closePlanEditor(); bookTab = "today"; bookMode = "days";
+        bookAccountKey = key; journalReadingDay = ""; bookNoteDrafts.clear(); closePlanEditor(); bookTab = "today"; bookMode = "days";
         pickedField = ""; lastMarked = ""; bookNotice = ""; selected = todayKey();
         renderBook(false);
       } else bookCloudStatus();
@@ -278,4 +283,59 @@ function startBook() {
     window.addEventListener("online",syncVisible);
     renderBook(false); initCloudSession();
   } else renderBook(false);
+}
+
+// Only the weather stamp is kept in the book. Location is rounded before lookup.
+var weatherRequests = new Map();
+function weatherSetting() {
+  return "daka-weather:" + (cloudMode ? cloudUser?.id || "signed-out" : "local");
+}
+function weatherEnabled() {
+  try { return localStorage.getItem(weatherSetting()) === "on"; } catch { return false; }
+}
+function weatherName(code) {
+  if (code === 0) return "晴";
+  if (code === 1) return "大部晴朗";
+  if (code === 2) return "多云";
+  if (code === 3) return "阴";
+  if ([45,48].includes(code)) return "雾";
+  if ([51,53,55,56,57].includes(code)) return "毛毛雨";
+  if ([61,63,65,66,67].includes(code)) return "雨";
+  if ([71,73,75,77,85,86].includes(code)) return "雪";
+  if ([80,81,82].includes(code)) return "阵雨";
+  if ([95,96,99].includes(code)) return "雷雨";
+  return "";
+}
+async function captureDayWeather(explicit) {
+  if (cloudMode && cloudState !== "ready") return;
+  var identity = weatherSetting(), epoch = cloudEpoch, day = todayKey(), slot = identity + "/" + day;
+  if (get(day).weatherStamp || (!explicit && !weatherEnabled()) || weatherRequests.get(slot) === Infinity ||
+      (!explicit && Date.now() < (weatherRequests.get(slot) || 0))) return;
+  weatherRequests.set(slot, Infinity);
+  function message(value) {
+    if (identity !== weatherSetting() || epoch !== cloudEpoch) return;
+    var el = document.querySelector("[data-journal-weather]");
+    if (el && el.dataset.day === day) el.textContent = value;
+  }
+  try {
+    message("正在读取天气…");
+    if (!navigator.geolocation) throw Error("此浏览器无法定位");
+    var pos = await new Promise(function (resolve,reject) {
+      navigator.geolocation.getCurrentPosition(resolve,reject,{enableHighAccuracy:false,timeout:12000,maximumAge:600000});
+    });
+    if (identity !== weatherSetting() || epoch !== cloudEpoch) return;
+    if (explicit) localStorage.setItem(identity,"on");
+    if (!weatherEnabled()) return;
+    var query = new URLSearchParams({latitude:pos.coords.latitude.toFixed(1),longitude:pos.coords.longitude.toFixed(1),
+      current:"weather_code,temperature_2m",timezone:"Asia/Shanghai"});
+    var response = await fetch("https://api.open-meteo.com/v1/forecast?" + query,{credentials:"omit", referrerPolicy:"no-referrer",signal:AbortSignal.timeout(14000)});
+    if (!response.ok) throw Error("天气暂不可用");
+    var current = (await response.json()).current;
+    if (identity !== weatherSetting() || epoch !== cloudEpoch || !weatherEnabled() || day !== todayKey()) return;
+    if (!current || !current.time.startsWith(day) || !Number.isFinite(current.temperature_2m) || !weatherName(current.weather_code)) throw Error("天气暂不可用");
+    if (!get(day).weatherStamp) { ensure(day).weatherStamp = weatherName(current.weather_code) + " · " + Math.round(current.temperature_2m) + "°C"; save(); }
+    if (bookTab === "journal" && bookMode === "days") renderBook(true);
+  } catch (err) {
+    message(err.code === 1 ? "未获定位 · 重试" : "天气未取得 · 重试");
+  } finally { weatherRequests.set(slot,Date.now() + 300000); }
 }
