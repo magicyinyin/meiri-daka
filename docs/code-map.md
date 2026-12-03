@@ -10,6 +10,7 @@
 | 周历中的当日完成条件 | `function goalLine` |
 | 首页项目、固定顺序与当天安排 | `CARDS`、`focusField`、`focusCard`、`main` |
 | 早餐、午餐、晚餐 | `breakfastSection`、`lunchSection`、`dinnerSection` |
+| 餐前拍照、自动抠图和本机保存 | `recordMealPhoto`、`cutMealSticker`、`saveMealSticker` |
 | 今晚预备 | `function prepSection` |
 | 周末两餐和放纵餐 | `weekendMeal`、`setIndulgent` |
 | 活动 | `function exerciseSection` |
