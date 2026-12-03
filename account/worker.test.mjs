@@ -106,6 +106,14 @@ test("CAS concurrent records, plans, journal, unsafe keys and old fields",async(
   assert.deepEqual(await read(call("b","/api/book")),{days:{},photos:{},plans:[]});
   assert.equal((await call("a","/api/book","PATCH",changes(day,"journalNote",""))).status,200);
   assert.equal((await call("a","/api/book","PATCH",changes(day,"journalNote","x".repeat(301)))).status,400);
+  for (const style of ["fan", "cascade"]) {
+    const saved = await read(call("a","/api/book","PATCH",changes(day,"journalArrangement",style)));
+    assert.equal(saved.days[day].journalArrangement, style);
+  }
+  await call("a","/api/book","PATCH",{...changes(day,"journalArrangement","fan"),onlyMissing:true});
+  assert.equal((await read(call("a","/api/book"))).days[day].journalArrangement, "cascade");
+  assert.equal((await call("a","/api/book","PATCH",changes(day,"journalArrangement","invalid"))).status, 400);
+  assert.equal((await read(call("b","/api/book"))).days[day], undefined);
   for(const [d,f,v] of [[day,"__proto__","x"],["2026-02-30","lunchDone",true],[day,"constructor",true]])assert.equal((await call("a","/api/book","PATCH",changes(d,f,v))).status,400);
   assert.equal((await call("a","/api/book","PATCH",{plans:[{from:day,week:[]}]})).status,400);
   assert.deepEqual((await read(call("a","/api/book","PATCH",{plans:[]}))).plans,[planA,planB]);

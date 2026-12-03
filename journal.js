@@ -21,6 +21,7 @@
     var notes = handlers.notes || {};
     var activities = handlers.activities || {};
     var memos = handlers.memos || {};
+    var arrangements = ["cascade", "fan"];
 
     function itemsForDay(day) {
       if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return null;
@@ -90,6 +91,10 @@
     });
     var index = Math.max(0, dates.indexOf(handlers.initialDay || handlers.today));
     if (dates.length) head.append(select);
+    var arrange = element("button", "journal-arrange", "换个摆法");
+    arrange.type = "button";
+    arrange.hidden = true;
+    if (handlers.onArrange) (handlers.arrangeBar || head).append(arrange);
     var content = element("div", "journal-content");
     page.append(content);
     var pager = element("nav", "journal-pager");
@@ -104,6 +109,8 @@
     var viewer = element("dialog", "journal-viewer");
     var fullImage = element("img", "journal-full-image");
     var caption = element("p", "journal-caption");
+    var detail = element("p", "journal-photo-detail");
+    detail.hidden = true;
     var close = element("button", "journal-close", "关闭");
     close.type = "button";
     close.autofocus = true;
@@ -115,7 +122,7 @@
       }
     });
     viewer.addEventListener("close", function () { if (!viewer.open) fullImage.removeAttribute("src"); });
-    viewer.append(fullImage, caption, close);
+    viewer.append(fullImage, caption, detail, close);
     page.append(viewer);
 
     function releaseImages() {
@@ -138,22 +145,66 @@
       image.decoding = "async";
       image.alt = "";
       image.src = url;
+      var mat = element("span", "journal-photo-mat");
+      mat.append(image);
       var name = element("span", "journal-item-name", item.label);
       if (item.done) name.classList.add("checked");
-      button.append(image, name);
+      button.append(mat, name);
       button.addEventListener("click", function () {
         fullImage.src = url;
         fullImage.alt = label + "贴纸";
         viewer.setAttribute("aria-label", "放大查看" + label + "贴纸");
         caption.textContent = label;
+        detail.textContent = item.isMemo && item.body !== item.label ? item.body : "";
+        detail.hidden = !detail.textContent;
+        detail.scrollTop = 0;
         viewer.showModal();
       });
       return button;
     }
 
+    function pastePhotos(leaf, photos, aside) {
+      // Each cluster has its own composition. Keep the last two photos together.
+      var boards = [];
+      for (var start = 0, group = 0; start < photos.length; group++) {
+        var remaining = photos.length - start;
+        var size = remaining <= 4 ? remaining : remaining <= 6 ? 3 : 4;
+        var board = element("div", "journal-collage");
+        board.dataset.count = size;
+        boards.push(board);
+        var mounts = ["print", size === 2 ? "cutout" : "stamp", "cutout", "gingham"];
+        photos.slice(start, start + size).forEach(function (photo, index) {
+          photo.dataset.place = index + 1;
+          photo.dataset.mount = mounts[index];
+          board.append(photo);
+        });
+        if (aside && !group) {
+          aside.classList.add("journal-aside");
+          board.append(aside);
+        }
+        if (size >= 2) {
+          var trail = element("span", "journal-pencil-trail");
+          trail.setAttribute("aria-hidden", "true");
+          board.append(trail);
+        }
+        leaf.append(board);
+        start += size;
+      }
+      return boards;
+    }
+
+    function arrangePhotos(boards, style) {
+      var first = arrangements.indexOf(style);
+      boards.forEach(function (board, i) {
+        board.dataset.arrangement = arrangements[(first + i) % arrangements.length];
+      });
+    }
+
     function showPage() {
       releaseImages();
       content.replaceChildren();
+      arrange.hidden = true;
+      arrange.onclick = null;
       var day = dates[index];
       older.disabled = index >= dates.length - 1;
       newer.disabled = index === 0;
@@ -169,8 +220,12 @@
       count.textContent = "第 " + (dates.length - index) + " / " + dates.length + " 页";
       var items = Array.from(itemsForDay(day).entries());
       if (handlers.orderForDay) {
-        var order = new Map(handlers.orderForDay(day).map(function (key, i) { return [mealAliases[key] || key, i]; }));
-        items.sort(function (a,b) { return (order.get(a[0]) ?? order.size) - (order.get(b[0]) ?? order.size); });
+        var fields = handlers.orderForDay(day).concat((memos[day] || []).map(function (memo) { return memo.field; }));
+        var order = new Map(fields.map(function (key, i) { return [mealAliases[key] || key, i]; }));
+        items.sort(function (a,b) {
+          var rank = (order.get(a[0]) ?? fields.length) - (order.get(b[0]) ?? fields.length);
+          return rank || (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0);
+        });
       }
       var block = element("section", "journal-day");
       var cornflower = Number(day.slice(8)) % 2 === 0;
@@ -218,14 +273,16 @@
       items.forEach(function (pair) {
         var item = pair[1];
         shownLabels.add(item.label);
+        if (item.blob) photos.push(photoButton(item, label));
         if (item.isMemo) {
-          var memo = element("article", "journal-memo");
-          if (item.blob) memo.append(photoButton(item,label));
-          else memo.append(element("h3", "", item.label));
-          if (item.body && item.body !== item.label) memo.append(element("p", "", item.body));
-          memoGroup.append(memo);
-        } else if (item.blob) photos.push(photoButton(item,label));
-        else checks.append(element("li", "", item.label));
+          var body = item.body && item.body !== item.label ? item.body : "";
+          if (body || !item.blob) {
+            var memo = element("article", "journal-memo");
+            memo.append(element("h3", "", item.label));
+            if (body) memo.append(element("p", "", body));
+            memoGroup.append(memo);
+          }
+        } else if (!item.blob) checks.append(element("li", "", item.label));
       });
       (activities[day] || []).forEach(function (activity) {
         if (typeof activity !== "string" || !activity.trim() || shownLabels.has(activity.trim())) return;
@@ -235,22 +292,24 @@
 
       var photoCount = photos.length;
       block.dataset.layout = photoCount >= 3 ? "album" : photoCount ? "snapshot" : "letter";
-      if (photos.length) {
-        var spread = element("div", "journal-spread");
-        spread.append(photos.shift());
-        if (note && noteText.length <= 54) {
-          spread.classList.add("with-caption");
-          spread.append(note);
+      if (photoCount) {
+        var aside = null;
+        if (note && Array.from(noteText).length <= 40 && noteText.split(/\r?\n/).length <= 3) {
+          aside = note;
           note = null;
-        } else if (photos.length) {
-          spread.classList.add("with-companion");
-          spread.append(photos.shift());
-        }
-        block.append(spread);
-        if (photos.length) {
-          var cluster = element("div", "journal-tiles");
-          cluster.append(...photos);
-          block.append(cluster);
+        } else if (photoCount <= 3) aside = character;
+        var boards = pastePhotos(block, photos, aside);
+        var style = handlers.arrangementForDay && handlers.arrangementForDay(day);
+        if (!arrangements.includes(style)) style = Number(day.slice(8)) % 2 ? "cascade" : "fan";
+        arrangePhotos(boards, style);
+        if (photoCount >= 2 && handlers.onArrange && (!handlers.today || day <= handlers.today)) {
+          arrange.hidden = false;
+          arrange.onclick = function () {
+            var next = style === "cascade" ? "fan" : "cascade";
+            if (handlers.onArrange(day, next) === false) return;
+            style = next;
+            arrangePhotos(boards, style);
+          };
         }
       }
       if (note) block.append(note);
@@ -267,13 +326,13 @@
           blank.append(write);
         }
         block.append(blank);
-      } else if (photoCount < 3) {
-        // Tuck the illustration beside a short entry; keep long passages at full width.
+      } else if (!photoCount) {
+        // On a text-only leaf the illustration can sit beside a short entry.
         var pocket = element("div", "journal-pocket");
         var companion = checks.childElementCount ? checks : null;
-        if (!photoCount && memoGroup.childElementCount === 1 && memoGroup.textContent.length <= 65 && !memoGroup.querySelector("img")) {
+        if (memoGroup.childElementCount === 1 && memoGroup.textContent.length <= 65) {
           companion = memoGroup;
-        } else if (!photoCount && note && noteText.length <= 55 && !memoGroup.childElementCount) {
+        } else if (note && noteText.length <= 55 && !memoGroup.childElementCount) {
           companion = note;
         }
         if (companion) {
@@ -330,6 +389,7 @@
     return function disposeJournal() {
       releaseImages();
       select.remove();
+      arrange.remove();
       page.remove();
     };
   }

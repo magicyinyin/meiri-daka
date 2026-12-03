@@ -144,6 +144,22 @@ async function bookDrawDays(container, stamp) {
   var dispose = await renderJournal(container, Array.from(bySlot.values()), {
     today:todayKey(), initialDay:journalReadingDay, notes:notes, memos:memos, weather:weather,
     dateBar:app.querySelector("[data-diary-dates]"),
+    arrangeBar:app.querySelector(".book-switch"),
+    arrangementForDay:function (day) { return (db.days[day] || {}).journalArrangement; },
+    onArrange:function (day, style) {
+      if (isFuture(day) || cloudMode && cloudState !== "ready") return false;
+      var record = db.days[day] || (db.days[day] = {});
+      var previous = record.journalArrangement;
+      record.journalArrangement = style;
+      save();
+      if (!cloudMode && saveError) {
+        if (previous === undefined) delete record.journalArrangement;
+        else record.journalArrangement = previous;
+        alert("没能保存这个摆法。请检查浏览器的可用存储空间后再试。");
+        return false;
+      }
+      return true;
+    },
     onDay:function (day) { journalReadingDay = day; },
     orderForDay:function (day) { return agendaFields(day).concat(extrasOf(get(day)).map(function (item) { return "extra_" + item.id; })); },
     onWeather:function () {

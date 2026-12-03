@@ -53,6 +53,7 @@ function validFieldChange(change) {
   if (!allowedKeys(change, ["day","field","value"]) || !validDay(change.day)) return false;
   const { field, value } = change;
   if (!Object.hasOwn(change, "value")) return false;
+  if (field === "journalArrangement") return value === null || value === "cascade" || value === "fan";
   if (field === "weatherStamp") return value === null || (typeof value === "string" && /^[晴大部朗多云阴雾毛雨雪阵雷]+ · -?\d{1,2}°C$/.test(value) && value.length < 25);
   if (typeof field === "string" && field.startsWith("label_")) {
     return validPhotoField(field.slice(6)) && (value === null || typeof value === "string" && value.length <= 120);
