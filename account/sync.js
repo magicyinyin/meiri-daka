@@ -299,7 +299,8 @@
       var card = extra || memo ? null : planCard(field,day);
       var done = field === "fridayPrep" ? rec.prepBreakfast : field === "weekendActivity" ?
         rec.strength || rec.reduced || rec.walkOptional : extra ? extra.done : rec[field];
-      return {day:day,field:field,label:extra ? extra.title : memo ? memo.title : card ? card.title : "",body:memo ? memo.body : "",done:memo ? false : !!done,blob:null};
+      var label = (extra && extra.title) || (memo && memo.title) || rec["label_" + field] || (card && card.title) || "";
+      return {day:day,field:field,label:label,body:memo ? memo.body : "",done:memo ? false : !!done,blob:null};
     });
     var next = 0;
     async function read() {

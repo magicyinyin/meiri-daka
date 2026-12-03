@@ -675,7 +675,7 @@
   .photo-status { margin: 5px 0 0; font-size: var(--text-note); color: var(--muted); }
   .photo-status:empty, .meal-photo-tools:has(.photo-status:only-child:empty) { display: none; }
   .photo-preview { padding: 3px; width: 100%; background: transparent; border: 0; border-radius: 12px; }
-  .kitty-sticker[data-saved-sticker], #photo-viewer img { filter: drop-shadow(1px 1px 0 white) drop-shadow(-1px -1px 0 white) drop-shadow(0 3px 2px #51426633); }
+  .photo-preview [data-saved-sticker], #photo-viewer img { filter: drop-shadow(1px 1px 0 white) drop-shadow(-1px -1px 0 white) drop-shadow(0 3px 2px #51426633); }
   .path-stop.with-photo { position: relative; }
   .path-photo { position: absolute; right: 3px; top: 1px; width: 24px; height: 24px; object-fit: contain; }
   #photo-viewer { width: min(90vw, 480px); padding: 18px; border: 1.5px solid var(--outline); border-radius: 20px; background: var(--card); text-align: center; }
@@ -716,18 +716,18 @@
   .extra-sticker { margin: 0 4px 6px 28px; }
   .extra-sticker > summary { cursor: pointer; color: var(--muted); font-size: .875rem; }
 </style>
-<link rel="stylesheet" href="journal.css?v=1">
-<link rel="stylesheet" href="journal-shell.css?v=1">
+<link rel="stylesheet" href="journal.css?v=20261203b">
+<link rel="stylesheet" href="journal-shell.css?v=20261203b">
 </head>
 <body>
 <div id="app"></div>
 <dialog id="photo-viewer" aria-label="照片贴纸"><img alt="放大的照片贴纸"><form method="dialog"><button type="submit">关闭</button></form></dialog>
 <noscript><p class="noscript">请打开浏览器的 JavaScript。这个页面要靠它打卡，并把记录留在这台设备上。</p></noscript>
-<script src="account/sync.js?v=1"></script>
-<script src="transfer.js?v=1"></script>
-<script src="journal.js?v=1"></script>
-<script src="memos.js?v=1"></script>
-<script src="book-ui.js?v=1"></script>
+<script src="account/sync.js?v=20261203b"></script>
+<script src="transfer.js?v=20261203b"></script>
+<script src="journal.js?v=20261203b"></script>
+<script src="memos.js?v=20261203b"></script>
+<script src="book-ui.js?v=20261203b"></script>
 <script>
   var STORAGE_KEY = "meal-habit-checkin-v1";
   var WEEK_SHORT = ["一", "二", "三", "四", "五", "六", "日"];
@@ -2142,7 +2142,7 @@
     if (act === "pick") {
       pickedField = el.dataset.field;
       render(false);
-      app.querySelector(".focus-title").focus({ preventScroll: true });
+      app.querySelector(".focus-title")?.focus({ preventScroll: true });
       return;
     }
     if (future && act !== "select-day" && act !== "go-today" && act !== "reset") return;

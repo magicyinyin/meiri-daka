@@ -203,6 +203,8 @@ test("dated notes can be created, imported without overwriting, and removed",asy
   assert.deepEqual(merged.days[day][field],note);
   assert.equal((await call("u","/api/book","PATCH",changes(day,field,{title:"",body:"  "}))).status,400);
   const labelKey = "label_" + field;
+  assert.equal((await call("u","/api/book","PATCH",changes(day,labelKey,"字".repeat(120)))).status,200);
+  assert.equal((await call("u","/api/book","PATCH",changes(day,labelKey,"字".repeat(121)))).status,400);
   assert.equal((await call("u","/api/book","PATCH",changes(day,labelKey,"当时的标题"))).status,200);
   const remaining=await read(call("u","/api/book","PATCH",changes(day,field,null)));
   assert.equal(remaining.days[day][labelKey],"当时的标题");

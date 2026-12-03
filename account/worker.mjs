@@ -53,7 +53,7 @@ function validFieldChange(change) {
   const { field, value } = change;
   if (!Object.hasOwn(change, "value")) return false;
   if (typeof field === "string" && field.startsWith("label_")) {
-    return validPhotoField(field.slice(6)) && (value === null || typeof value === "string" && value.length <= 100);
+    return validPhotoField(field.slice(6)) && (value === null || typeof value === "string" && value.length <= 120);
   }
   if (!(boolFields.has(field) || choiceFields.has(field) || customId(field) || memoId(field) || field === "extras" || field === "journalNote")) return false;
   if (value === null) return true;

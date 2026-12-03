@@ -76,7 +76,7 @@
         } else if (Object.hasOwn(defaults, field) && typeof defaults[field] === "string") {
           backupCheck(typeof value === "string" && value.length <= 100);
         } else if (field.startsWith("label_") && backupStickerField(field.slice(6))) {
-          backupCheck(typeof value === "string" && value.trim() && value.length <= 100);
+          backupCheck(typeof value === "string" && value.trim() && value.length <= 120);
         } else if (backupMemoId(field)) {
           backupCheck(value && typeof value.title === "string" && value.title.length <= 120 &&
             typeof value.body === "string" && value.body.length <= 3000 && (value.title.trim() || value.body.trim()) &&
