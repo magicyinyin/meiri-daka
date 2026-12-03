@@ -1,0 +1,281 @@
+// The original GitHub address stays local. Only the login site's own origin calls its API.
+var BOOK_ACCOUNT_URL = "https://meiri-daka-shouzhang.qqqq1479757542.chatgpt.site";
+var BOOK_GUEST_URL = "https://magicyinyin.github.io/meiri-daka/";
+var cloudMode = location.origin === BOOK_ACCOUNT_URL;
+var bookTab = "today";
+var bookMode = "days";
+var bookRenderVersion = 0;
+var bookDispose = null;
+var bookAccountKey;
+var bookNoteDrafts = new Map();
+var bookNotice = "";
+var bookIcons = {
+  today: '<rect x="3.5" y="4" width="17" height="17" rx="4"/><path d="M8 2.5v3m8-3v3M7 10h10m-9 5 2 2 5-5"/>',
+  journal: '<path d="M3 5c4-1.3 6-.8 9 1.3 3-2.1 5-2.6 9-1.3v14c-4-1.1-6-.6-9 1.5C9 18.4 7 17.9 3 19zM12 6.3v14"/>',
+  profile: '<circle cx="12" cy="8" r="3.7"/><path d="M4.5 20c.5-4.3 3-6.3 7.5-6.3s7 2 7.5 6.3"/>'
+};
+
+function bookNav() {
+  var labels = {today:"今天", journal:"手账", profile:"我的"};
+  return '<nav class="book-nav" aria-label="主导航">' + Object.keys(labels).map(function (key) {
+    return '<button type="button" data-act="tab" data-tab="' + key + '"' +
+      (key === bookTab ? ' aria-current="page"' : '') + '><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+      bookIcons[key] + '</svg><span>' + labels[key] + '</span></button>';
+  }).join("") + '</nav>';
+}
+
+function bookItemLabel(day, field) {
+  var record = db.days[day] || {};
+  if (recMemo(field)) {
+    var memo = memoDayEntries(day, record).find(function (item) { return item.field === field; });
+    return memo && memo.label || record["label_" + field] || "生活备忘";
+  }
+  if (field.startsWith("extra_")) {
+    var extra = extrasOf(record).find(function (item) { return "extra_" + item.id === field; });
+    return extra && extra.title || record["label_" + field] || "当天小事";
+  }
+  var card = planCard(field, day);
+  return record["label_" + field] || (card && card.title) || "日常记录";
+}
+function recMemo(field) { return /^memo_[A-Za-z0-9_-]{8,64}$/.test(field); }
+
+function bookPhotoAllowed(day, field) {
+  if (!backupDay(day) || isFuture(day) || cloudMode && cloudState !== "ready") return false;
+  if (recMemo(field)) return !!get(day)[field];
+  if (field.startsWith("extra_")) return extrasOf(get(day)).some(function (item) { return "extra_" + item.id === field; });
+  return agendaFields(day).includes(field);
+}
+
+function bookDayNote() {
+  var stored = get(selected).journalNote || "";
+  if (isFuture(selected)) return "";
+  var draft = bookNoteDrafts.has(selected) ? bookNoteDrafts.get(selected) : stored;
+  return '<details class="day-note"' + (bookNoteDrafts.has(selected) ? ' open' : '') + '><summary>' +
+    (stored ? '今天的小事 · 已记下' : '记一句今天的小事') + '</summary><form class="note-form" data-note-form><label>今天想记住什么？' +
+    '<textarea name="journalNote" maxlength="300" rows="3" placeholder="散步时，第一次闻到了桂花香。">' + esc(draft) +
+    '</textarea></label><button type="submit">保存到当天手账</button></form></details>';
+}
+
+function bookFirstPlan() {
+  return '<section class="account-card first-plan"><img src="' + STICKERS.yay + '" alt="" width="72" height="72"><h2>你的日常清单</h2>' +
+    '<p class="book-sub">想把哪几件事放进一天？可以自己写，也可以从一份饮食与活动清单开始改。</p>' +
+    '<div class="book-actions"><button class="book-button primary" data-act="first-plan" data-kind="own">自己写清单</button>' +
+    '<button class="book-button" data-act="first-plan" data-kind="sample">使用饮食示例</button></div></section>';
+}
+function bookNeedsFirstPlan() {
+  return cloudMode && !(db.plans || []).length && !Object.values(db.days).some(function (rec) {
+    return Object.keys(CARDS).some(function (id) { return rec[id] === true; });
+  });
+}
+
+function bookProfile() {
+  var login = '<h2>本机手账</h2><p class="book-sub">记录保存在这个浏览器。想在另一台设备翻到同一本手账，可以登录使用。</p>' +
+    '<a class="book-button primary" href="' + BOOK_ACCOUNT_URL + '/">登录并同步</a>';
+  if (cloudMode) login = '<h2>' + esc(cloudUser.name || cloudUser.email || "我的账号") + '</h2><p class="book-sub">同一 ChatGPT 账号可以在另一台设备打开这本手账。</p>' +
+    '<div class="book-actions"><button class="book-button" data-act="refresh-cloud">同步最新记录</button>' +
+    '<button class="book-button" data-act="book-logout">退出登录</button></div>';
+  var data = cloudMode ? '<p class="book-sub">可从原网址导出本机手账，再选取备份。已有的云端内容会保留。</p>' +
+    '<label class="book-button backup-picker">导入本机手账<input type="file" data-book-import accept=".daka"></label>' :
+    '<p class="book-sub">备份包含本机的勾选、计划、备忘和贴纸。你可以自行导入登录后的手账。</p>' +
+    '<button class="book-button" data-act="book-export">导出本机手账</button>';
+  return '<main class="book-main"><h1 class="book-heading">我的</h1><section class="account-card">' + login +
+    '<p class="book-notice" role="status" data-cloud-status></p></section>' + planEditorSection() +
+    '<details class="account-card"><summary>手账数据</summary>' + data +
+    '<p><button class="reset" data-act="reset">' + (cloudMode ? '清空我的云端手账' : '清除本机记录') + '</button></p></details>' +
+    '<p class="book-notice" role="status" data-book-status></p></main>';
+}
+
+function bookGate() {
+  var waiting = cloudState === "loading";
+  var err = cloudState === "error";
+  return '<main class="book-main"><h1 class="book-heading">我的手账</h1><section class="cloud-gate"><h2>' +
+    (waiting ? '正在打开手账…' : err ? '暂时连不上手账' : '打开自己的手账') + '</h2>' +
+    (waiting ? '' : '<p class="book-sub">' + (err ? esc(cloudMessage) : '用自己的 ChatGPT 账号登录，就能在手机和其他设备上查看同一本手账。') + '</p><div class="book-actions">' +
+    (err ? '<button class="book-button primary" data-act="refresh-cloud">重新连接</button>' : '<a class="book-button primary" href="/signin-with-chatgpt?return_to=%2F">使用 ChatGPT 登录</a>') +
+    '<a class="book-button" href="' + BOOK_GUEST_URL + '">打开本机手账</a></div>') + '</section></main>';
+}
+
+function bookSetStatus(message) {
+  bookNotice = message;
+  var target = app.querySelector("[data-book-status]");
+  if (target) target.textContent = message;
+}
+function bookCloudStatus() {
+  var target = app.querySelector("[data-cloud-status]");
+  if (target) target.textContent = cloudMode ? cloudMessage : "";
+}
+
+async function bookDrawDays(container, stamp) {
+  var notes = {}, memos = {};
+  var photos = [], imageReadFailed = false;
+  try {
+    photos = cloudMode ? await cloudJournalEntries() : await listGuestStickerEntries();
+  } catch (error) { imageReadFailed = true; }
+  if (stamp !== bookRenderVersion || !container.isConnected) return;
+  var bySlot = new Map();
+  photos.forEach(function (entry) {
+    var slot = entry.day + "/" + entry.field;
+    bySlot.set(slot, Object.assign({}, entry, { label:bookItemLabel(entry.day, entry.field) }));
+  });
+  Object.entries(db.days).forEach(function (pair) {
+    var day = pair[0], record = pair[1];
+    notes[day] = record.journalNote || "";
+    memos[day] = memoDayEntries(day, record);
+    var fields = new Set(agendaFields(day));
+    Object.keys(record).forEach(function (field) {
+      if (Object.hasOwn(CARDS,field) || customPlanId(field)) fields.add(field);
+    });
+    var done = new Map();
+    fields.forEach(function (field) {
+      var checked = field === "fridayPrep" ? record.prepBreakfast : field === "weekendActivity" ?
+        record.walkOptional || record.strength || record.reduced : satisfied(field,record);
+      if (checked) done.set(field,bookItemLabel(day,field));
+    });
+    extrasOf(record).forEach(function (extra) { if (extra.done) done.set("extra_" + extra.id, extra.title); });
+    done.forEach(function (label, field) {
+      var slot = day + "/" + field, entry = bySlot.get(slot) || {day:day,field:field,label:label};
+      entry.done = true;
+      bySlot.set(slot,entry);
+    });
+  });
+  var dispose = await renderJournal(container, Array.from(bySlot.values()), { today:todayKey(), notes:notes, memos:memos, catStickers:Object.values(STICKERS) });
+  if (stamp !== bookRenderVersion) { dispose(); return; }
+  bookDispose = dispose;
+  if (imageReadFailed) {
+    var notice = document.createElement("p");
+    notice.className = "book-notice col"; notice.textContent = "贴纸暂时没有读全，重新打开此页可再试一次。";
+    container.prepend(notice);
+  }
+}
+
+function renderBook(keepScroll) {
+  var y = keepScroll ? window.scrollY : 0;
+  var weekOpen = keepScroll && app.querySelector("[data-week][open]");
+  var details = keepScroll && app.querySelector("[data-focus-details][open]");
+  var detailId = details && details.closest(".focus-card").dataset.focus;
+  var stamp = ++bookRenderVersion;
+  if (bookDispose) { bookDispose(); bookDispose = null; }
+  if (cloudMode && cloudState !== "ready") app.innerHTML = bookGate();
+  else if (bookTab === "today") {
+    app.innerHTML = '<header class="top">' + (bookNeedsFirstPlan() ? '<div class="col"><p class="eyebrow">' + WEEK_LONG[weekdayIndex(selected)] + '</p><h1>' + formatMD(selected) + '</h1></div>' : header(weekOpen)) + '</header><main class="col">' + (bookNeedsFirstPlan() ? bookFirstPlan() + extrasSection(get(selected), isFuture(selected)) : main(detailId)) +
+      bookDayNote() + memoComposer(selected) + '<p class="book-notice" data-book-status role="status"></p></main>' + bookNav();
+    loadDayPhotos();
+  } else if (bookTab === "profile") { app.innerHTML = bookProfile() + bookNav(); bookCloudStatus(); }
+  else {
+    app.innerHTML = '<main><div class="book-switch col" aria-label="手账视图">' +
+      '<button data-act="book-mode" data-mode="days" aria-pressed="' + (bookMode === "days") + '">按日期</button>' +
+      '<button data-act="book-mode" data-mode="memos" aria-pressed="' + (bookMode === "memos") + '">生活备忘</button>' +
+      '</div><div data-book-content aria-live="polite"></div></main>' + bookNav();
+    var container = app.querySelector("[data-book-content]");
+    if (bookMode === "memos") {
+      container.className = "col";
+      memoLibrary(container, db.days);
+      loadDayPhotos();
+    } else { container.textContent = "正在翻开手账…"; bookDrawDays(container, stamp); }
+  }
+  bookSetStatus(bookNotice);
+  window.scrollTo(0, y);
+}
+
+function handleBookAction(el) {
+  var action = el.dataset.act;
+  if (action === "refresh-cloud" && cloudMode) {
+    refreshCloud().then(function (ok) {
+      if (ok) { bookNotice = "已同步最新记录"; renderBook(true); }
+    });
+    return true;
+  }
+  if (cloudMode && cloudState !== "ready") return true;
+  if (action === "first-plan" && bookNeedsFirstPlan()) {
+    var start = todayKey(), firstDay = mondayOf(start);
+    if (el.dataset.kind === "sample") {
+      db.plans = [{from:start,week:WEEK_SHORT.map(function (_, index) {
+        return defaultAgendaFields(addDays(firstDay,index)).map(function (id) { return {id:id}; });
+      })}];
+      save();
+    } else {
+      bookTab = "profile"; planWeekday = weekdayIndex(start);
+      planDraft = WEEK_SHORT.map(function () { return []; });
+      planBase = JSON.stringify(db.plans || []);
+      planFeedback = "选一个星期几，写下想做的事。";
+    }
+    renderBook(false);
+    return true;
+  }
+  if (action === "tab" || action === "book-mode") {
+    if (action === "tab") {
+      if (!Object.hasOwn(bookIcons, el.dataset.tab)) return true;
+      if (bookTab !== el.dataset.tab) closePlanEditor();
+      bookTab = el.dataset.tab;
+    } else bookMode = el.dataset.mode === "memos" ? "memos" : "days";
+    bookNotice = "";
+    renderBook(false);
+    return true;
+  }
+  if (action === "book-export") {
+    el.disabled = true;
+    createGuestBackup(db,listGuestStickerEntries).then(function (file) {
+      var url = URL.createObjectURL(file), a = document.createElement("a");
+      a.href = url; a.download = file.name; document.body.append(a); a.click(); a.remove();
+      setTimeout(function () { URL.revokeObjectURL(url); },60000);
+      bookSetStatus("备份文件已生成。");
+    }).catch(function (err) { bookSetStatus(err.message); }).finally(function () { el.disabled = false; });
+    return true;
+  }
+  if (action === "book-logout" && cloudMode) {
+    Promise.resolve(cloudFlush()).then(function () {
+      if (cloudUser && cloudQueue(cloudUser.id).length && !confirm("仍有记录等待同步。退出后，要用同一账号再次打开此设备才能继续同步。现在退出？")) return;
+      cloudIdentity("login",null,""); location.assign("/signout-with-chatgpt?return_to=%2F");
+    });
+    return true;
+  }
+  return false;
+}
+
+function startBook() {
+  app.addEventListener("input",function (event) {
+    if (event.target.matches("[data-note-form] textarea")) bookNoteDrafts.set(selected,event.target.value);
+  });
+  app.addEventListener("submit",function (event) {
+    if (!event.target.matches("[data-note-form]")) return;
+    event.preventDefault();
+    if (isFuture(selected) || cloudMode && cloudState !== "ready") return;
+    ensure(selected).journalNote = event.target.elements.journalNote.value.trim().slice(0,300);
+    save(); bookNoteDrafts.delete(selected);
+    bookNotice = saveError ? "暂时未能保存，请重试。" : "已记入当天手账";
+    renderBook(true);
+  });
+  app.addEventListener("change",async function (event) {
+    var input = event.target;
+    if (!input.matches("[data-book-import]") || !input.files.length || !cloudMode) return;
+    var file = input.files[0]; input.value = ""; input.disabled = true;
+    var epoch = cloudEpoch;
+    try {
+      var result = await importGuestBackup(file);
+      if (epoch === cloudEpoch && !result.cancelled) bookSetStatus("导入完成。已有云端记录已保留。");
+    } catch (error) { if (epoch === cloudEpoch) bookSetStatus(error.message); }
+    finally { input.disabled = false; }
+  });
+  if (cloudMode) {
+    window.addEventListener("daka-cloud-state",function () {
+      var key = cloudState + ":" + (cloudUser ? cloudUser.id : "");
+      if (bookAccountKey !== key) {
+        bookAccountKey = key; bookNoteDrafts.clear(); closePlanEditor(); bookTab = "today"; bookMode = "days";
+        pickedField = ""; lastMarked = ""; bookNotice = ""; selected = todayKey();
+        renderBook(false);
+      } else bookCloudStatus();
+    });
+    function syncVisible() {
+      if (document.visibilityState !== "visible") return;
+      var version = bookRenderVersion;
+      refreshCloud().then(function (ok) {
+        if (ok && version === bookRenderVersion && !planDraft && !app.querySelector("[data-memo-editor]") && !bookNoteDrafts.size &&
+          !photoBusy && !app.querySelector("input:focus,textarea:focus")) renderBook(true);
+      });
+    }
+    window.addEventListener("pageshow",function (e) { if (e.persisted) syncVisible(); });
+    document.addEventListener("visibilitychange",syncVisible);
+    window.addEventListener("online",syncVisible);
+    renderBook(false); initCloudSession();
+  } else renderBook(false);
+}

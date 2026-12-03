@@ -1,12 +1,10 @@
 # 每日打卡
 
-一个人用的饮食和习惯打卡页。只有一个 `index.html`，用浏览器打开就能记。不需要安装、联网或注册。
+按北京时间记录饮食、活动和自己的每周计划。点卡片即可打卡，当天的照片、小事和生活备忘会按日期收进「我的手账」。
 
-勾选保存在这台设备的这个浏览器里。换浏览器、无痕模式，或清除网站数据，记录就会没。日期按北京时间计算。
+[GitHub Pages 游客版](https://magicyinyin.github.io/meiri-daka/)把记录保存在当前浏览器。登录版按账号同步，适合同一账号在多台设备上使用。已有游客记录需要手动导出 `.daka` 备份，再在登录版确认导入。
 
-开发说明给人和后续的 AI 直接读：
-
-- [AGENTS.md](AGENTS.md)：改这一页之前要守住的规则。
-- [docs/00-read-this-first.md](docs/00-read-this-first.md)：每天怎么用。
-- [docs/rules.md](docs/rules.md)：哪几项勾上才算这一天完成。
-- [docs/code-map.md](docs/code-map.md)：在 `index.html` 里怎么找到对应逻辑。
+- [使用说明](docs/00-read-this-first.md)
+- [默认打卡规则](docs/rules.md)
+- [开发约定](AGENTS.md)
+- [代码索引](docs/code-map.md)

@@ -1,6 +1,6 @@
 # 代码在哪
 
-逻辑全在 `index.html` 底部的 `<script>` 里，没有模块打包。用搜索定位。
+前端入口是 `index.html`。下面列出打卡逻辑和各功能脚本的入口。
 
 | 要找的事 | 搜索 |
 | --- | --- |
@@ -8,13 +8,19 @@
 | 北京时间 | `function shanghaiNow` |
 | 这一天算不算完成 | `function progress` |
 | 周历中的当日完成条件 | `function goalLine` |
-| 首页项目、固定顺序与当天安排 | `CARDS`、`focusField`、`focusCard`、`main` |
+| 首页项目和当天安排 | `CARDS`、`focusField`、`focusCard`、`main` |
+| 按生效日期取每周计划 | `normalizePlans`、`activePlan`、`planItems`、`savePlanDraft` |
 | 早餐、午餐、晚餐 | `breakfastSection`、`lunchSection`、`dinnerSection` |
-| 餐前拍照、自动抠图和本机保存 | `recordMealPhoto`、`cutMealSticker`、`saveMealSticker` |
+| 项目拍照、自动抠图和本机保存 | `recordMealPhoto`、`cutMealSticker`、`saveMealSticker` |
 | 今晚预备 | `function prepSection` |
 | 周末两餐和放纵餐 | `weekendMeal`、`setIndulgent` |
 | 活动 | `function exerciseSection` |
 | 点击后怎么改存档 | `app.addEventListener("click"` |
 | 过了午夜自动换天 | `setInterval` |
+| 手账的日期页、月份筛选和贴纸放大 | `journal.js` 的 `renderJournal` |
+| 生活备忘的新增、编辑、检索 | `memos.js` 的 `memoComposer`、`handleMemoAction`、`memoLibrary` |
+| 游客记录备份、向账号补入缺项 | `transfer.js` 的 `createGuestBackup`、`importGuestBackup` |
+| 登录、同步和账号切换 | `account/sync.js` 的 `initCloudSession`、`cloudIdentity`、`cloudFlush` |
+| 账号隔离、云端手账和贴纸存储 | `account/worker.mjs` 的 `userPrefix`、`bookRoute`、`photoRoute` |
 
 页面根节点是 `<div id="app">`。每次改动后整页重画，并尽量留在原来的滚动位置。
