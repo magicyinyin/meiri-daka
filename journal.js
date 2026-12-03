@@ -21,7 +21,6 @@
     var notes = handlers.notes || {};
     var activities = handlers.activities || {};
     var memos = handlers.memos || {};
-    var catStickers = handlers.catStickers || [];
 
     function itemsForDay(day) {
       if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return null;
@@ -64,17 +63,17 @@
     months = Array.from(byMonth.keys()).sort().reverse();
 
     var page = element("section", "journal-page col");
-    var head = element("header", "journal-head");
-    if (handlers && handlers.onBack) {
-      var back = element("button", "journal-back", "返回打卡");
-      back.type = "button";
-      back.addEventListener("click", handlers.onBack);
-      head.append(back);
+    var head = handlers.dateBar || element("header", "journal-head");
+    if (!handlers.dateBar) {
+      head.append(element("h1", "journal-title", "我的手账"));
+      if (handlers.onBack) {
+        var back = element("button", "journal-back", "返回打卡");
+        back.type = "button";
+        back.addEventListener("click", handlers.onBack);
+        head.append(back);
+      }
+      page.append(head);
     }
-    var heading = element("h1", "journal-title", "我的手账");
-    head.append(heading);
-    page.append(head);
-
     var select = element("select", "journal-month-select");
     select.setAttribute("aria-label", "按日期翻到记录");
     var dates = [];
@@ -130,7 +129,8 @@
       var button = element("button", "journal-tile");
       button.type = "button";
       var label = dayLabel + " · " + item.label;
-      button.setAttribute("aria-label", "放大" + label + "贴纸");
+      var status = item.done ? "已打卡" : "已留照";
+      button.setAttribute("aria-label", "放大" + label + "贴纸，" + status);
       var url = URL.createObjectURL(item.blob);
       urls.push(url);
       var image = element("img", "journal-thumb");
@@ -139,8 +139,8 @@
       image.alt = "";
       image.src = url;
       var name = element("span", "journal-item-name", item.label);
-      var state = element("small", "journal-state", item.done ? "已打卡" : "已留照");
-      button.append(image, name, state);
+      if (item.done) name.classList.add("checked");
+      button.append(image, name);
       button.addEventListener("click", function () {
         fullImage.src = url;
         fullImage.alt = label + "贴纸";
@@ -167,27 +167,24 @@
       select.value = day;
       if (handlers.onDay) handlers.onDay(day);
       count.textContent = "第 " + (dates.length - index) + " / " + dates.length + " 页";
-      var items = byMonth.get(day.slice(0,7)).get(day);
+      var items = Array.from(itemsForDay(day).entries());
+      if (handlers.orderForDay) {
+        var order = new Map(handlers.orderForDay(day).map(function (key, i) { return [mealAliases[key] || key, i]; }));
+        items.sort(function (a,b) { return (order.get(a[0]) ?? order.size) - (order.get(b[0]) ?? order.size); });
+      }
       var block = element("section", "journal-day");
-      var title = element("h2", "journal-day-title");
+      var cornflower = Number(day.slice(8)) % 2 === 0;
+      block.dataset.paper = cornflower ? "cornflower" : "strawberry";
+      var title = element("header", "journal-day-title");
       var label = Number(day.slice(5, 7)) + "月" + Number(day.slice(8)) + "日";
       var date = element("time", "journal-dateline");
       date.setAttribute("aria-label", day);
-      date.append(element("small", "journal-month", day.slice(0,4) + " 年 · " + Number(day.slice(5,7)) + " 月"), element("b", "", day.slice(8)));
       date.dateTime = day;
-      title.append(date, element("small", "", "星期" + "日一二三四五六"[new Date(day + "T12:00:00Z").getUTCDay()]));
-      var catSource = catStickers.length ? catStickers[Number(day.slice(8)) % catStickers.length] : handlers.catSticker;
-      if (catSource) {
-        var cat = element("img", "journal-cat");
-        cat.src = catSource;
-        cat.alt = "";
-        cat.loading = "lazy";
-        cat.width = 44;
-        cat.height = 44;
-        title.append(cat);
-      }
+      date.append(element("small", "journal-year", day.slice(0, 4) + " 年"),
+        element("b", "journal-date-ink", day.slice(5, 7) + "." + day.slice(8)));
       var dayMeta = element("div", "journal-day-meta");
-      dayMeta.append(title.children[1]);
+      var weekday = element("span", "journal-weekday", "星期" + "日一二三四五六"[new Date(day + "T12:00:00Z").getUTCDay()]);
+      dayMeta.append(weekday);
       var weather = (handlers.weather || {})[day];
       if (weather) {
         var stamp = element("a", "journal-weather", weather);
@@ -200,40 +197,95 @@
         locate.addEventListener("click", handlers.onWeather);
         dayMeta.append(locate);
       }
-      date.after(dayMeta);
+      var dateHeading = element("h2", "journal-date-heading");
+      dateHeading.append(date);
+      var dateBox = element("div", "journal-date-box");
+      dateBox.append(dateHeading, dayMeta);
+      var character = element("img", "journal-character");
+      character.src = cornflower ? "assets/diary/letter-bunny-v1.webp" : "assets/diary/berry-cat-v1.webp";
+      character.alt = "";
+      character.width = 148;
+      character.height = 100;
+      title.append(dateBox, character);
       block.append(title);
-      var note = typeof notes[day] === "string" ? notes[day].trim() : "";
-      if (note) block.append(element("p", "journal-note", note));
-      var tiles = element("div", "journal-tiles");
+
+      var noteText = typeof notes[day] === "string" ? notes[day].trim() : "";
+      var note = noteText ? element("p", "journal-note", noteText) : null;
+      var photos = [];
       var checks = element("ul", "journal-checks");
       var memoGroup = element("div", "journal-memos");
       var shownLabels = new Set();
-      items.forEach(function (item) {
+      items.forEach(function (pair) {
+        var item = pair[1];
         shownLabels.add(item.label);
         if (item.isMemo) {
           var memo = element("article", "journal-memo");
-          if (item.blob) memo.append(photoButton(item, label));
+          if (item.blob) memo.append(photoButton(item,label));
           else memo.append(element("h3", "", item.label));
           if (item.body && item.body !== item.label) memo.append(element("p", "", item.body));
           memoGroup.append(memo);
-        } else if (item.blob) tiles.append(photoButton(item, label));
+        } else if (item.blob) photos.push(photoButton(item,label));
         else checks.append(element("li", "", item.label));
       });
-      if (Array.isArray(activities[day])) {
-        activities[day].forEach(function (activity) {
-          if (typeof activity !== "string") return;
-          var title = activity.trim();
-          if (!title || shownLabels.has(title)) return;
-          shownLabels.add(title);
-          checks.append(element("li", "journal-activity", title));
-        });
+      (activities[day] || []).forEach(function (activity) {
+        if (typeof activity !== "string" || !activity.trim() || shownLabels.has(activity.trim())) return;
+        shownLabels.add(activity.trim());
+        checks.append(element("li", "", activity.trim()));
+      });
+
+      var photoCount = photos.length;
+      block.dataset.layout = photoCount >= 3 ? "album" : photoCount ? "snapshot" : "letter";
+      if (photos.length) {
+        var spread = element("div", "journal-spread");
+        spread.append(photos.shift());
+        if (note && noteText.length <= 54) {
+          spread.classList.add("with-caption");
+          spread.append(note);
+          note = null;
+        } else if (photos.length) {
+          spread.classList.add("with-companion");
+          spread.append(photos.shift());
+        }
+        block.append(spread);
+        if (photos.length) {
+          var cluster = element("div", "journal-tiles");
+          cluster.append(...photos);
+          block.append(cluster);
+        }
       }
-      if (!note && !tiles.childElementCount && !checks.childElementCount && !memoGroup.childElementCount) {
-        block.append(element("p", "journal-blank", "今天的这一页，等你写下第一件小事。"));
-      }
-      if (tiles.childElementCount) block.append(tiles);
-      if (checks.childElementCount) block.append(checks);
+      if (note) block.append(note);
       if (memoGroup.childElementCount) block.append(memoGroup);
+      if (checks.childElementCount) block.append(checks);
+      if (!noteText && !items.length && !checks.childElementCount) {
+        block.classList.add("journal-unwritten");
+        var blank = element("div", "journal-blank");
+        blank.append(element("p", "", "今天的纸页还是空的。"));
+        if (day === handlers.today && handlers.onWrite) {
+          var write = element("button", "journal-write", "写下第一件小事");
+          write.type = "button";
+          write.addEventListener("click", handlers.onWrite);
+          blank.append(write);
+        }
+        block.append(blank);
+      } else if (photoCount < 3) {
+        // Tuck the illustration beside a short entry; keep long passages at full width.
+        var pocket = element("div", "journal-pocket");
+        var companion = checks.childElementCount ? checks : null;
+        if (!photoCount && memoGroup.childElementCount === 1 && memoGroup.textContent.length <= 65 && !memoGroup.querySelector("img")) {
+          companion = memoGroup;
+        } else if (!photoCount && note && noteText.length <= 55 && !memoGroup.childElementCount) {
+          companion = note;
+        }
+        if (companion) {
+          companion.replaceWith(pocket);
+          pocket.append(companion);
+        } else block.append(pocket);
+        pocket.append(character);
+      }
+      var spine = element("div", "journal-rings");
+      spine.setAttribute("aria-hidden","true");
+      spine.append(element("i"), element("i"), element("i"));
+      content.append(spine);
       content.append(block);
     }
 
@@ -250,7 +302,8 @@
       if (moving && oldLeaf && leaf) {
         oldLeaf.setAttribute("aria-hidden","true");
         oldLeaf.inert = true;
-        oldLeaf.className = "journal-day journal-leaving " + (backwards ? "leave-back" : "leave-forward");
+        oldLeaf.classList.remove("turn-back","turn-forward");
+        oldLeaf.classList.add("journal-leaving", backwards ? "leave-back" : "leave-forward");
         content.append(oldLeaf);
         setTimeout(function () { oldLeaf.remove(); oldUrls.forEach(function (url) { URL.revokeObjectURL(url); }); }, 490);
         leaf.classList.add(backwards ? "turn-back" : "turn-forward");
@@ -276,6 +329,7 @@
     showPage();
     return function disposeJournal() {
       releaseImages();
+      select.remove();
       page.remove();
     };
   }

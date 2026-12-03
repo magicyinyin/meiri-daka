@@ -141,7 +141,27 @@ async function bookDrawDays(container, stamp) {
       bySlot.set(slot,entry);
     });
   });
-  var dispose = await renderJournal(container, Array.from(bySlot.values()), { today:todayKey(), weather:weather, onWeather:function () { if (weatherEnabled() || confirm("开启当地天气？会使用保留一位小数的大致位置向 Open-Meteo 查询天气。手账仅保存天气和温度，可以在「我的」关闭。")) captureDayWeather(true); }, initialDay:journalReadingDay, onDay:function (day) { journalReadingDay = day; }, notes:notes, memos:memos, catStickers:Object.values(STICKERS) });
+  var dispose = await renderJournal(container, Array.from(bySlot.values()), {
+    today:todayKey(), initialDay:journalReadingDay, notes:notes, memos:memos, weather:weather,
+    dateBar:app.querySelector("[data-diary-dates]"),
+    onDay:function (day) { journalReadingDay = day; },
+    orderForDay:function (day) { return agendaFields(day).concat(extrasOf(get(day)).map(function (item) { return "extra_" + item.id; })); },
+    onWeather:function () {
+      if (weatherEnabled() || confirm("开启当地天气？会使用保留一位小数的大致位置向 Open-Meteo 查询天气。手账仅保存天气和温度，可以在「我的」关闭。")) captureDayWeather(true);
+    },
+    onWrite:function () {
+      pickedField = "";
+      lastMarked = "";
+      selected = todayKey();
+      bookTab = "today";
+      renderBook(false);
+      var form = app.querySelector("[data-note-form]");
+      if (form) {
+        form.closest("details").open = true;
+        form.elements.journalNote.focus();
+      }
+    }
+  });
   if (stamp !== bookRenderVersion) { dispose(); return; }
   bookDispose = dispose;
   if (imageReadFailed) {
@@ -166,8 +186,9 @@ function renderBook(keepScroll) {
     loadDayPhotos();
   } else if (bookTab === "profile") { app.innerHTML = bookProfile() + bookNav(); bookCloudStatus(); }
   else {
-    app.innerHTML = '<main><div class="book-switch col" aria-label="手账视图">' +
-      '<button data-act="book-mode" data-mode="days" aria-pressed="' + (bookMode === "days") + '">按日期</button>' +
+    app.innerHTML = '<main class="scrapbook"><header class="scrapbook-header col"><h1>我的手账</h1><div data-diary-dates></div></header>' +
+      '<div class="book-switch col" aria-label="手账视图">' +
+      '<button data-act="book-mode" data-mode="days" aria-pressed="' + (bookMode === "days") + '">日记页</button>' +
       '<button data-act="book-mode" data-mode="memos" aria-pressed="' + (bookMode === "memos") + '">生活备忘</button>' +
       '</div><div data-book-content aria-live="polite"></div></main>' + bookNav();
     var container = app.querySelector("[data-book-content]");

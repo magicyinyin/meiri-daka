@@ -1,5 +1,6 @@
 // The build embeds the same offline-capable HTML as GitHub Pages.
 const APP_HTML = /*DAKA_APP_HTML*/ "";
+const DIARY_ASSETS = /*DAKA_DIARY_ASSETS*/ {};
 const MAX_PATCH = 2 * 1024 * 1024;
 const MAX_BOOK = 4 * 1024 * 1024;
 const MAX_PHOTO = 5 * 1024 * 1024;
@@ -306,6 +307,14 @@ export default {
         return new Response(request.method === "HEAD" ? null : APP_HTML, {
           headers:{...noCache,"Content-Type":"text/html; charset=utf-8"}
         });
+      }
+      if (Object.hasOwn(DIARY_ASSETS, url.pathname)) {
+        requireOk(request.method === "GET" || request.method === "HEAD", 405);
+        const [type, base64] = DIARY_ASSETS[url.pathname];
+        const bytes = request.method === "HEAD" ? null : Uint8Array.from(atob(base64), c => c.charCodeAt(0));
+        return new Response(bytes, {headers:{
+          "Content-Type":type, "Cache-Control":"public, max-age=86400", "X-Content-Type-Options":"nosniff"
+        }});
       }
       requireOk(url.pathname.startsWith("/api/"),404,"没有这个页面。");
       // These request headers are set by the Sites dispatch layer, which

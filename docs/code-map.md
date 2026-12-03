@@ -17,7 +17,8 @@
 | 活动 | `function exerciseSection` |
 | 点击后怎么改存档 | `app.addEventListener("click"` |
 | 过了午夜自动换天 | `setInterval` |
-| 手账的日期页、月份筛选和贴纸放大 | `journal.js` 的 `renderJournal` |
+| 手账的每日拼贴、日期跳转和贴纸放大 | `journal.js` 的 `renderJournal` |
+| 手账字库、插画和胶带 | `assets/diary/`，小赖字体 v3.126 的授权见同目录 `OFL.txt` |
 | 生活备忘的新增、编辑、检索 | `memos.js` 的 `memoComposer`、`handleMemoAction`、`memoLibrary` |
 | 游客记录备份、向账号补入缺项 | `transfer.js` 的 `createGuestBackup`、`importGuestBackup` |
 | 登录、同步和账号切换 | `account/sync.js` 的 `initCloudSession`、`cloudIdentity`、`cloudFlush` |

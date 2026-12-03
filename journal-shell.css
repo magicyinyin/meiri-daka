@@ -286,3 +286,16 @@ details.day-note:not([open]), details.account-card:not([open]) { padding-block: 
 .memo-topic-group {margin:20px 0;}
 .memo-topic-group h2 {font-size:.9rem;color:#506950;margin:0 0 5px;}
 .memo-topic-group .memo-record {margin:0;background:transparent;border:0;border-bottom:1px solid var(--book-border);border-radius:0;}
+
+/* Large lettering carries the same handwriting as the journal into navigation and daily cards. */
+.book-nav button, h1.book-heading, .book-heading h1, .focus-card .focus-title,
+.mast-date h1, .day-path h2, .task-head h2, .memo-bar h2, .memo-topic-group h2,
+.memo-record > summary span, .cloud-gate h2, .plan-editor h2 {
+  font-family: var(--diary-hand);
+  font-weight: 400;
+}
+.book-nav button { font-size: .98rem; }
+body:has(.scrapbook) .book-nav button[aria-current=page] { background: #fae3e7; color: #823f55; }
+.scrapbook .memo-library { padding-block: 10px 18px; }
+.scrapbook .memo-record > summary span, .scrapbook .memo-body { font: 400 1.08rem/1.65 var(--diary-hand); }
+.scrapbook .memo-topic-group h2 { font-size: 1.08rem; color: #845566; }
