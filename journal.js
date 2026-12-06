@@ -8,7 +8,6 @@
     var mealAliases = { breakfastDone: "breakfast", lunchDone: "lunch", dinnerDone: "dinner", meal1Done: "meal1", meal2Done: "meal2" };
     var byMonth = new Map();
     var months;
-    var urls = [];
 
     function element(tag, className, label) {
       var node = document.createElement(tag);
@@ -97,14 +96,17 @@
     if (handlers.onArrange) (handlers.arrangeBar || head).append(arrange);
     var content = element("div", "journal-content");
     page.append(content);
-    var pager = element("nav", "journal-pager");
-    pager.setAttribute("aria-label", "手账翻页");
-    var older = element("button", "", "‹  前一页");
-    var newer = element("button", "", "后一页  ›");
-    var count = element("span", "journal-page-count");
-    count.setAttribute("aria-live","polite");
-    pager.append(older, count, newer);
-    page.append(pager);
+    var count = element("button", "journal-page-count");
+    count.type = "button";
+    count.hidden = dates.length < 2;
+    count.setAttribute("aria-live", "polite");
+    page.append(count);
+    var corner = element("button", "journal-corner");
+    corner.type = "button";
+    corner.setAttribute("aria-label", "往回翻一页");
+    corner.hidden = true;
+    content.append(corner);
+    if (dates.length > 1) content.classList.add("journal-browsable");
 
     var viewer = element("dialog", "journal-viewer");
     var fullImage = element("img", "journal-full-image");
@@ -125,11 +127,11 @@
     viewer.append(fullImage, caption, detail, close);
     page.append(viewer);
 
-    function releaseImages() {
-      if (viewer.open) viewer.close();
-      fullImage.removeAttribute("src");
-      urls.forEach(function (url) { URL.revokeObjectURL(url); });
-      urls = [];
+    function discard(leaf) {
+      leaf.node.remove();
+      leaf.node.querySelectorAll(".journal-thumb").forEach(function (image) {
+        URL.revokeObjectURL(image.src);
+      });
     }
 
     function photoButton(item, dayLabel) {
@@ -139,7 +141,6 @@
       var status = item.done ? "已打卡" : "已留照";
       button.setAttribute("aria-label", "放大" + label + "贴纸，" + status);
       var url = URL.createObjectURL(item.blob);
-      urls.push(url);
       var image = element("img", "journal-thumb");
       image.loading = "lazy";
       image.decoding = "async";
@@ -200,24 +201,9 @@
       });
     }
 
-    function showPage() {
-      releaseImages();
-      content.replaceChildren();
-      arrange.hidden = true;
-      arrange.onclick = null;
-      var day = dates[index];
-      older.disabled = index >= dates.length - 1;
-      newer.disabled = index === 0;
-      pager.hidden = !day;
-      if (!day) {
-        var empty = element("div", "journal-empty");
-        empty.append(element("h2", "", "手账还是空白的"), element("p", "", "在打卡页留下一件小事、一次打卡或一张贴纸，就能翻到当天的手账。"));
-        content.append(empty);
-        return;
-      }
-      select.value = day;
-      if (handlers.onDay) handlers.onDay(day);
-      count.textContent = "第 " + (dates.length - index) + " / " + dates.length + " 页";
+    // A preview owns its photos, but only a committed leaf controls the date and actions.
+    function buildLeaf(day) {
+      var rearrange = null;
       var items = Array.from(itemsForDay(day).entries());
       if (handlers.orderForDay) {
         var fields = handlers.orderForDay(day).concat((memos[day] || []).map(function (memo) { return memo.field; }));
@@ -303,8 +289,7 @@
         if (!arrangements.includes(style)) style = Number(day.slice(8)) % 2 ? "cascade" : "fan";
         arrangePhotos(boards, style);
         if (photoCount >= 2 && handlers.onArrange && (!handlers.today || day <= handlers.today)) {
-          arrange.hidden = false;
-          arrange.onclick = function () {
+          rearrange = function () {
             var next = style === "cascade" ? "fan" : "cascade";
             if (handlers.onArrange(day, next) === false) return;
             style = next;
@@ -341,53 +326,188 @@
         } else block.append(pocket);
         pocket.append(character);
       }
-      var spine = element("div", "journal-rings");
-      spine.setAttribute("aria-hidden","true");
-      spine.append(element("i"), element("i"), element("i"));
-      content.append(spine);
-      content.append(block);
+      return { node: block, rearrange: rearrange };
     }
 
-    function turn(next) {
-      if (next < 0 || next >= dates.length || next === index) return;
-      var backwards = next > index;
-      var moving = !matchMedia("(prefers-reduced-motion: reduce)").matches;
-      var oldLeaf = content.querySelector(".journal-day");
-      var oldUrls = moving ? urls.splice(0) : [];
+    var current;
+    var fold;
+    var touch;
+    var reduced = matchMedia("(prefers-reduced-motion: reduce)");
+    var curl = element("div", "journal-curl");
+    curl.setAttribute("aria-hidden", "true");
 
-      index = next;
-      showPage();
-      var leaf = content.querySelector(".journal-day");
-      if (moving && oldLeaf && leaf) {
-        oldLeaf.setAttribute("aria-hidden","true");
-        oldLeaf.inert = true;
-        oldLeaf.classList.remove("turn-back","turn-forward");
-        oldLeaf.classList.add("journal-leaving", backwards ? "leave-back" : "leave-forward");
-        content.append(oldLeaf);
-        setTimeout(function () { oldLeaf.remove(); oldUrls.forEach(function (url) { URL.revokeObjectURL(url); }); }, 490);
-        leaf.classList.add(backwards ? "turn-back" : "turn-forward");
+    function updateControls(leaf, position) {
+      index = position;
+      select.value = dates[index];
+      if (handlers.onDay) handlers.onDay(dates[index]);
+      var hint = index === 0 ? "轻点纸面翻看往日" : "点右下角折角往回翻";
+      if (index === dates.length - 1) hint = "轻点纸面往回翻";
+      count.textContent = (dates.length - index) + " / " + dates.length + "　" + hint;
+      count.setAttribute("aria-label", "第 " + (dates.length - index) + " 页，共 " + dates.length + " 页，" +
+        (index === dates.length - 1 ? "往回翻一页" : "翻到更早的记录"));
+      corner.hidden = index === 0;
+      arrange.hidden = !leaf.rearrange;
+      arrange.onclick = leaf.rearrange;
+    }
+
+    function begin(next, clientY) {
+      var preview = buildLeaf(dates[next]);
+      preview.node.classList.add("journal-preview");
+      preview.node.inert = true;
+      content.append(preview.node, curl);
+      var top = next > index ? preview.node : current.node;
+      top.classList.add("journal-lifted");
+      var bounds = curl.getBoundingClientRect();
+      var fromTop = clientY > 0 && clientY < bounds.top + bounds.height / 2;
+      curl.classList.toggle("from-top", fromTop);
+      fold = { next: next, preview: preview, top: top, progress: 0, frame: 0, accepted: false,
+        fromTop: fromTop, width: bounds.width, height: bounds.height, bookHeight: content.offsetHeight };
+      drawFold(0);
+    }
+
+    function drawFold(progress, height = fold.height) {
+      fold.progress = progress;
+      // The bound edge stays put. The free edge tilts most halfway through the turn.
+      var visible = fold.top === current.node ? 1 - progress : progress;
+      var lift = Math.sin(visible * Math.PI);
+      var edge = visible * 100;
+      var upper = (edge + 6 * lift) + "%";
+      var lower = (edge - 6 * lift) + "%";
+      fold.top.style.clipPath = "polygon(0 0," + (fold.fromTop ? lower : upper) + " 0," +
+        (fold.fromTop ? upper : lower) + " 100%,0 100%)";
+      curl.style.setProperty("--upper", upper);
+      curl.style.setProperty("--tilt", Math.atan2(-.12 * lift * fold.width, height) + "rad");
+      curl.style.setProperty("--width", (lift * 22) + "%");
+      curl.style.opacity = Math.min(1, lift * 5);
+    }
+
+    function finish() {
+      if (!fold) return;
+      cancelAnimationFrame(fold.frame);
+      clearTimeout(fold.timeout);
+      curl.remove();
+      content.style.removeProperty("height");
+      fold.top.style.removeProperty("clip-path");
+      fold.top.classList.remove("journal-lifted");
+      if (fold.accepted) {
+        discard(current);
+        current = fold.preview;
+        current.node.classList.remove("journal-preview");
+        current.node.inert = false;
+      } else discard(fold.preview);
+      fold = null;
+    }
+
+    function settle(accept) {
+      var initial = fold.progress;
+      var target = accept ? 1 : 0;
+      fold.accepted = accept;
+      if (accept) {
+        content.style.height = fold.bookHeight + "px";
+        current.node.classList.add("journal-leaving");
+        current.node.inert = true;
+        updateControls(fold.preview, fold.next);
+        if (head.getBoundingClientRect().top < 0) head.scrollIntoView({block:"start"});
       }
-      if (head.getBoundingClientRect().top < 0) head.scrollIntoView({block:"start"});
+      if (reduced.matches || initial === target) return finish();
+      if (accept) {
+        fold.preview.node.classList.remove("journal-preview");
+        fold.heightChange = fold.preview.node.offsetHeight - fold.height;
+        fold.preview.node.classList.add("journal-preview");
+      }
+      var duration = (accept ? 520 : 300) * Math.sqrt(Math.abs(target - initial));
+      var start = performance.now();
+      // WebKit can suspend animation frames while a home-screen app is offscreen.
+      fold.timeout = setTimeout(finish, duration + 80);
+      function tick(now) {
+        var t = Math.max(0, Math.min(1, (now - start) / duration));
+        var eased = initial === 0 ? t * t * (3 - 2 * t) : 1 - Math.pow(1 - t, 3);
+        var delta = (fold.heightChange || 0) * eased;
+        if (delta) content.style.height = (fold.bookHeight + delta) + "px";
+        drawFold(initial + (target - initial) * eased, fold.height + delta);
+        if (t === 1) finish();
+        else fold.frame = requestAnimationFrame(tick);
+      }
+      fold.frame = requestAnimationFrame(tick);
     }
-    older.addEventListener("click", function () { turn(index + 1); });
-    newer.addEventListener("click", function () { turn(index - 1); });
+
+    function turn(next, clientY) {
+      touch = null;
+      finish();
+      if (next < 0 || next >= dates.length || next === index) return;
+      begin(next, clientY);
+      settle(true);
+    }
+    function tapPaper(event) {
+      if (dates.length < 2 || window.getSelection()?.toString()) return;
+      turn(index === dates.length - 1 ? index - 1 : index + 1, event.clientY);
+    }
+    content.addEventListener("click", function (event) {
+      if (event.target.closest("button, a, input, select, textarea") || event.defaultPrevented) return;
+      tapPaper(event);
+    });
+    count.addEventListener("click", tapPaper);
+    corner.addEventListener("click", function () { turn(index - 1); });
     select.addEventListener("change", function () { turn(dates.indexOf(select.value)); });
-    var touchStart;
-    content.addEventListener("touchstart", function (e) {
-      touchStart = e.touches.length === 1 ? e.touches[0] : null;
+
+    content.addEventListener("touchstart", function (event) {
+      finish();
+      var point = event.touches[0];
+      touch = event.touches.length === 1 ? { x: point.clientX, y: point.clientY, started: event.timeStamp } : null;
     }, {passive:true});
-    content.addEventListener("touchcancel", function () { touchStart = null; });
-    content.addEventListener("touchend", function (e) {
-      if (!touchStart || e.touches.length || window.getSelection()?.toString()) return;
-      var dx = e.changedTouches[0].clientX - touchStart.clientX;
-      var dy = e.changedTouches[0].clientY - touchStart.clientY;
-      touchStart = null;
-      if (Math.abs(dx) > 70 && Math.abs(dx) > 2 * Math.abs(dy)) turn(index + (dx > 0 ? 1 : -1));
+    content.addEventListener("touchmove", function (event) {
+      if (!touch || event.touches.length !== 1 || reduced.matches) return;
+      var dx = event.touches[0].clientX - touch.x;
+      var dy = event.touches[0].clientY - touch.y;
+      if (!fold) {
+        if (Math.abs(dy) > 10 && Math.abs(dy) >= Math.abs(dx)) { touch = null; return; }
+        if (Math.abs(dx) < 10 || Math.abs(dx) < 1.5 * Math.abs(dy) || window.getSelection()?.toString()) return;
+        var next = index + (dx > 0 ? 1 : -1);
+        if (next < 0 || next >= dates.length) return;
+        touch.width = content.clientWidth;
+        begin(next, touch.y);
+      }
+      var distance = fold.next > index ? dx : -dx;
+      drawFold(Math.max(0, Math.min(1, distance / touch.width)));
     }, {passive:true});
+    content.addEventListener("touchcancel", function () {
+      if (touch && fold) settle(false);
+      touch = null;
+    }, {passive:true});
+    content.addEventListener("touchend", function (event) {
+      if (!touch) return;
+      var dx = event.changedTouches[0].clientX - touch.x;
+      var dy = event.changedTouches[0].clientY - touch.y;
+      var quick = event.timeStamp - touch.started < 280;
+      touch = null;
+      var horizontal = !event.touches.length && Math.abs(dx) > 1.5 * Math.abs(dy) && !window.getSelection()?.toString();
+      if (fold) {
+        if (event.cancelable) event.preventDefault();
+        var sameDirection = (fold.next > index) === (dx > 0);
+        settle(horizontal && sameDirection && (fold.progress >= .3 || quick && Math.abs(dx) >= 45));
+      } else if (horizontal && Math.abs(dx) >= 70) {
+        if (event.cancelable) event.preventDefault();
+        turn(index + (dx > 0 ? 1 : -1));
+      }
+    }, {passive:false});
+
     container.replaceChildren(page);
-    showPage();
+    if (dates.length) {
+      var spine = element("div", "journal-rings");
+      spine.setAttribute("aria-hidden", "true");
+      spine.append(element("i"), element("i"), element("i"));
+      current = buildLeaf(dates[index]);
+      updateControls(current, index);
+      content.append(spine, current.node);
+    } else {
+      var empty = element("div", "journal-empty");
+      empty.append(element("h2", "", "手账还是空白的"), element("p", "", "在打卡页留下一件小事、一次打卡或一张贴纸，就能翻到当天的手账。"));
+      content.append(empty);
+    }
     return function disposeJournal() {
-      releaseImages();
+      finish();
+      if (viewer.open) viewer.close();
+      if (current) discard(current);
       select.remove();
       arrange.remove();
       page.remove();
