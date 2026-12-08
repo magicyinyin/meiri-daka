@@ -407,3 +407,19 @@ test("standalone decorations and captions stay private and separate from breakfa
   assert.deepEqual(remaining[words],ink);
   assert.equal(remaining.breakfastDone,undefined);
 });
+
+test("workouts accept legacy and detailed sessions, keep measurements private and validate edits",async()=>{
+  const {call}=session(),field="home_abcd1234";
+  const write=(entry,date=day)=>call("a","/api/book","PATCH",changes(date,field,entry));
+  const item={time:660,kind:"dance",minutes:30,kcal:114,manual:false};
+  for(const value of [0,1439,{...item,minutes:null,kcal:null},{...item,kind:"other",manual:true,minutes:null},item])
+    assert.equal((await write(value)).status,200);
+  for(const bad of [{...item,time:1440},{...item,minutes:0},{...item,minutes:null},{...item,kcal:-2},{...item,kcal:1.2},
+    {...item,weight10:600},{...item,manual:true,kcal:null},{...item,kind:"unknown"},{...item,kind:"other"},[],true])
+    assert.equal((await write(bad)).status,400);
+  assert.equal((await write(item,"2099-10-02")).status,400);
+  assert.deepEqual((await read(call("a","/api/book"))).days[day][field],item);
+  assert.equal((await read(call("b","/api/book"))).days[day],undefined);
+  assert.equal((await write(null)).status,200);
+  assert.equal((await read(call("a","/api/book"))).days[day]?.[field],undefined);
+});

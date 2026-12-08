@@ -99,20 +99,64 @@ function windowPanel(day) {
   return '<div class="rhythm-top"><div><span class="rhythm-kicker">16＋8　进食窗口</span><h2>'+title+'</h2></div>'+
     '<button class="clock-edit" data-food="clock">'+edit+' ›</button></div><p>'+note+'</p>';
 }
+// 2024 Adult Compendium, conditioning exercise (codes next to the values).
+// Use tenths of a MET and tenths of a kg, subtracting 1 MET of rest.
+const workoutTypes = {
+  home:["居家综合",38],        // 02064
+  dance:["低冲击有氧舞",48],   // 02005
+  video:["中等强度跟练",40],   // 02143
+  body:["徒手力量",30],       // 02056
+  weights:["器械力量",35],    // 02054
+  pilates:["普拉提",28],      // 02105
+  yoga:["哈他瑜伽",23],       // 02150
+  stretch:["轻柔拉伸",23],    // 02101
+  other:["其他运动",null]
+};
+function validHomeSession(value) {
+  const minute=n=>Number.isInteger(n) && n>=0 && n<1440;
+  if(minute(value)) return true; // Original time-only check-ins.
+  if(!value || typeof value!=="object" || Array.isArray(value) || Object.keys(value).length!==5) return false;
+  const {time,kind,minutes,kcal,manual}=value;
+  return minute(time) && typeof kind==="string" && Object.hasOwn(workoutTypes,kind) &&
+    (minutes===null || Number.isInteger(minutes) && minutes>=1 && minutes<=1440) &&
+    (kcal===null || Number.isInteger(kcal) && kcal>=0 && kcal<=20000) &&
+    typeof manual==="boolean" && (manual ? kcal!==null : kcal===null || minutes!==null && kind!=="other");
+}
+function estimateWorkout(kind,minutes,weight10) {
+  const met=workoutTypes[kind]?.[1];
+  if(!met || !Number.isInteger(minutes) || minutes<1 || minutes>1440 ||
+    !Number.isInteger(weight10) || weight10<300 || weight10>3500) return null;
+  return Math.round((met-10)*weight10*minutes/6000);
+}
 function homeSessions(day) {
-  const sessions = [];
+  const sessions = [], monday=mondayOf(day);
   for(let i=0;i<7;i++) {
-    const key = addDays(mondayOf(day),i);
-    for(const [id, time] of Object.entries(db.days[key] || {})) {
-      if(homePattern.test(id)) sessions.push({key,id,time});
+    const key=addDays(monday,i);
+    for(const [id,value] of Object.entries(db.days[key] || {})) {
+      if(!homePattern.test(id) || !validHomeSession(value)) continue;
+      const entry=typeof value==="number" ? {time:value,kind:"home",minutes:null,kcal:null,manual:false} : value;
+      sessions.push({key,id,...entry});
     }
   }
   return sessions.sort((a,b) => a.key.localeCompare(b.key) || a.time-b.time);
 }
+function workoutSummary(sessions) {
+  const known=sessions.filter(s=>s.kcal!==null);
+  return {count:sessions.length,known:known.length,
+    minutes:sessions.reduce((n,s)=>n+(s.minutes||0),0),
+    kcal:known.length?known.reduce((n,s)=>n+s.kcal,0):null};
+}
+function burnText(summary) {
+  if(!summary.known) return "";
+  return (summary.known<summary.count?"已记消耗约 ":"消耗约 ")+summary.kcal+" 千卡";
+}
 function homePanel(day) {
-  const n = homeSessions(day).length;
-  const message = ["这周，给自己留两次运动时间","再动一次，就完成本周目标","两次达标啦，第三次随心"][n] || "本周已完成 " + n + " 次，好好恢复";
-  return '<button class="home-week" data-food="home" aria-label="记录居家运动，本周已完成 '+n+' 次"><span><b>居家运动 · 本周 '+n+' 次</b><small>'+message+'</small></span>'+
+  const sessions=homeSessions(day),n=sessions.length;
+  const daily=workoutSummary(sessions.filter(s=>s.key===day));
+  const burn=dietMode(day)==="regular"?"":burnText(daily);
+  const message=burn ? (day===todayKey()?"今天":"当天")+burn+(n>=2?" · 已达标":"") :
+    ["这周，给自己留两次运动时间","再动一次，就完成本周目标","两次达标啦，第三次随心"][n] || "本周已完成 " + n + " 次，好好恢复";
+  return '<button class="home-week" data-food="home" aria-label="记录居家运动，本周已完成 '+n+' 次，'+message+'"><span><b>居家运动 · 本周 '+n+' 次</b><small>'+message+'</small></span>'+
     '<span class="home-marks" aria-hidden="true">'+[0,1,2].map(i=>'<i class="'+(n>i?"filled":"")+'">'+(n>i?"✓":i===2?"+":"")+'</i>').join("")+'</span></button>';
 }
 
@@ -262,24 +306,82 @@ function editWindow(day) {
     sheetSave(form,day,record=>{record[which.value]=time;});
   };
 }
-function editHome(day) {
-  const sessions = homeSessions(day);
-  const rows = sessions.map((s,i)=>'<div class="food-row"><span>'+formatMD(s.key)+'　'+clockText(s.time)+' · 居家运动</span>'+
-    '<button type="button" data-undo="'+i+'">撤销</button></div>').join("");
-  const form = nutritionSheet("本周居家运动",'<p>每周 2 次达标，3 次是加分。只记实际完成的居家锻炼。</p>'+
-    rows+'<h3>'+formatMD(day)+' · 记一次</h3>'+timeInput(day,day===todayKey()?minuteNow():1080)+sheetSubmit("完成一次居家运动"));
-  form.querySelectorAll("[data-undo]").forEach(button=>button.onclick=()=>{
-    const session = sessions[Number(button.dataset.undo)];
-    sheetSave(form,session.key,record=>{delete record[session.id];});
+function editHome(day,editing) {
+  if(isFuture(day)) return;
+  const sessions=homeSessions(day),regular=dietMode(day)==="regular";
+  const latest=regular?null:weightsUntil(day).at(-1)?.value;
+  const weight=latest>=300 && latest<=3500 ? latest : null;
+  const weekly=workoutSummary(sessions);
+  const rows=editing?"":sessions.map((s,i)=>{
+    const detail=[s.minutes?s.minutes+" 分钟":"",!regular && s.kcal!==null?(s.manual?"":"约 ")+s.kcal+" 千卡":""].filter(Boolean).join(" · ");
+    return '<button type="button" class="food-row" data-session="'+i+'"><span>'+formatMD(s.key)+'　'+clockText(s.time)+' · '+workoutTypes[s.kind][0]+
+      (detail?'<small>'+detail+'</small>':"")+'</span><b>修改 ›</b></button>';
+  }).join("");
+  const options=Object.entries(workoutTypes).map(([id,[name]])=>'<option value="'+id+'">'+name+'</option>').join("");
+  const summary=[weekly.count+" 次",weekly.minutes?weekly.minutes+" 分钟":"",
+    !regular && weekly.known?burnText(weekly):weekly.count<2?"目标 2 次":"已达标"].filter(Boolean).join(" · ");
+  const form=nutritionSheet(editing?"修改运动":"运动打卡",
+    '<p class="workout-summary">本周 '+summary+'</p>'+
+    '<h3>'+formatMD(day)+(editing?" · 修改这次运动":" · 记一次运动")+'</h3>'+
+    '<div class="food-grid"><label>运动类型<select name="sport">'+options+'</select></label>'+
+    timeInput(day,editing?.time??(day===todayKey()?minuteNow():1080))+
+    '<label>时长（分钟）<input type="number" name="minutes" min="1" max="1440" step="1" inputmode="numeric" placeholder="选填"></label>'+
+    (regular?"":'<label>活动消耗（千卡）<input type="number" name="burn" min="0" max="20000" step="1" inputmode="numeric" placeholder="可填手表读数"></label>')+'</div>'+
+    (regular?"":'<label data-temp-weight hidden>体重（kg，仅用于本次估算）<input type="number" name="mass" inputmode="decimal" min="30" max="350" step="0.1" placeholder="选填，不存入体重记录"></label>'+
+    '<p role="status" data-burn-note></p>')+
+    sheetSubmit(editing?"保存修改":"完成一次居家运动")+
+    (editing?'<button type="button" data-undo>撤销这次运动</button>':"")+
+    (rows?'<section class="workout-log"><h3>本周记录</h3>'+rows+'</section>':"")+
+    (regular?"":'<details class="workout-source"><summary>消耗怎么算？</summary><p>用运动当日或此前最近一次称重估算。活动消耗约为（代谢当量 − 1）× 体重（公斤）× 时长（小时），已扣除同一时段的静息消耗。参考值适用于 19–59 岁成人，实际消耗因人和强度而异。</p><p>只合计已记录的消耗，饮食额度不变。手表请填本次运动的活动热量。</p><a href="https://pacompendium.com/conditioning-exercise/" target="_blank" rel="noopener noreferrer">2024 成人身体活动汇编</a></details>'));
+  form.classList.add("workout-form");
+  const f=form.elements;
+  f.sport.value=editing?.kind||"home";
+  f.minutes.value=editing?.minutes??"";
+  if(!regular && editing?.manual) f.burn.value=editing.kcal;
+  // Store the result once. Opening a saved workout or changing only its time
+  // must not recalculate it after a weigh-in is corrected.
+  function readSession() {
+    const time=timeValue(form),kind=f.sport.value,minutes=f.minutes.value?Number(f.minutes.value):null;
+    const same=editing && editing.kind===kind && editing.minutes===minutes;
+    if(regular) return {time,kind,minutes,kcal:(same || editing?.manual)?editing.kcal:null,manual:!!editing?.manual};
+    const manual=f.burn.value!=="";
+    const locked=same && !editing.manual && editing.kcal!==null && !f.mass.value;
+    const mass=weight || Math.round(Number(f.mass.value)*10);
+    const kcal=manual?Number(f.burn.value):locked?editing.kcal:estimateWorkout(kind,minutes,mass);
+    return {time,kind,minutes,kcal,manual};
+  }
+  function refresh() {
+    form.querySelector("[data-error]").textContent="";
+    if(regular) return;
+    const {kind,minutes,kcal,manual}=readSession();
+    const askWeight=!weight && !!minutes && kind!=="other" && !manual && (kcal===null || !!f.mass.value);
+    f.mass.disabled=!askWeight;
+    f.mass.closest("label").hidden=!askWeight;
+    f.burn.placeholder=!manual && kcal!==null?"约 "+kcal:"可填手表读数";
+    form.querySelector("[data-burn-note]").textContent=manual?"以填写的活动热量为准，清空可恢复估算。":
+      kcal!==null?"本次预计消耗 "+kcal+" 千卡，饮食额度不变。":
+      kind==="other"?"可以直接填本次运动的活动热量。":
+      minutes?"填体重可以估算消耗，也可以只记运动。":"填时长可估算消耗，留空也能打卡。";
+  }
+  form.oninput=refresh;
+  refresh();
+  form.querySelectorAll("[data-session]").forEach(button=>button.onclick=()=>{
+    const s=sessions[Number(button.dataset.session)];
+    form.closest("dialog").close();
+    editHome(s.key,s);
   });
+  if(editing) form.querySelector("[data-undo]").onclick=()=>sheetSave(form,day,d=>{delete d[editing.id];});
   form.onsubmit=e=>{
     e.preventDefault();
-    const time=timeValue(form);
-    if(sessions.some(s=>s.key===day && s.time===time)) {
-      form.querySelector("[data-error]").textContent="这个时间已经记过一次了。";
+    const entry=readSession();
+    const error=form.querySelector("[data-error]");
+    if(!validHomeSession(entry)) {error.textContent="请检查运动时间和消耗。";return;}
+    if(sessions.some(s=>s.key===day && s.id!==editing?.id && s.time===entry.time)) {
+      error.textContent="这个时间已经记过一次了。";
       return;
     }
-    sheetSave(form,day,record=>{record["home_"+crypto.randomUUID()]=time;});
+    const id=editing?.id || "home_"+crypto.randomUUID();
+    sheetSave(form,day,d=>{d[id]=entry;});
   };
 }
 function editGoal(profile) {

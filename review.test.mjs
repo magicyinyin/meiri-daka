@@ -122,3 +122,39 @@ test("album and ink pieces have distinct shapes and never become meals",()=>{
   assert.equal(ctx.intakes(day).length,0);
   assert.equal(ctx.validJournalLayout([{id:"photo:breakfast",x:0,y:0},{id:"caption:breakfast",x:900,y:450}]),true);
 });
+
+test("active calories exclude resting energy; no duration or weight means no guess",()=>{
+  assert.equal(ctx.estimateWorkout("home",30,600),84);
+  assert.equal(ctx.estimateWorkout("dance",30,600),114);
+  assert.equal(ctx.estimateWorkout("body",45,555),83);
+  for(const args of [["home",null,600],["home",30,null],["other",30,600],["home",30,0],["unknown",30,650]]) {
+    assert.equal(ctx.estimateWorkout(...args),null);
+  }
+  assert.equal(ctx.validHomeSession(0),true);
+  const entry={time:500,kind:"body",minutes:45,manual:false,kcal:83};
+  assert.equal(ctx.validHomeSession(entry),true);
+  for(const patch of [{time:1440},{minutes:0},{minutes:3.3},{kind:"__proto__"},{manual:true,kcal:null},{kcal:-1},{weight10:555}])
+    assert.equal(ctx.validHomeSession({...entry,...patch}),false);
+});
+test("exercise summaries separate times, partial calories and manual values without changing meals",()=>{
+  const day="2026-12-08";
+  const rec={energyGoal:1800,eat_breakfastDone:{kind:"早餐",time:500,kcal:1380,name:"已记餐食"},lunchWalk:true};
+  ctx.db={days:{[day]:rec}};
+  const dinner=()=>ctx.dinnerPlan(day,ctx.intakes(day));
+  assert.equal(dinner().left,420);
+  rec.home_00000001=0;
+  rec.home_00000002={time:525,kind:"home",minutes:30,kcal:84,manual:false};
+  rec.home_00000003={time:900,kind:"other",minutes:null,kcal:100,manual:true};
+  ctx.db.days["2026-12-07"]={home_00000004:{time:780,kind:"home",minutes:15,kcal:42,manual:false}};
+  ctx.db.days["2026-12-09"]={home_00000005:{time:800,kind:"dance",minutes:30,kcal:114,manual:false}};
+  const week=ctx.weekSnapshot(day,day);
+  assert.deepEqual({...week.workout},{count:4,known:3,minutes:45,kcal:226});
+  assert.deepEqual({...week.days[1].workout},{count:3,known:2,minutes:30,kcal:184});
+  assert.equal(week.exercise,4);
+  assert.equal(week.walks,1);
+  assert.equal(dinner().left,420);
+  assert.equal(dinner().title,"小餐一顿");
+  assert.equal(ctx.energyTotal(ctx.intakes(day)),1380);
+  delete rec.home_00000002;
+  assert.equal(ctx.weekSnapshot(day,day).workout.kcal,142);
+});

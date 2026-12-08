@@ -123,20 +123,21 @@ function editWeight(day,goal=false) {
 
 // Only habits feed this page. A glass of water alone is not a meal.
 function weekSnapshot(day,today) {
-  const monday=mondayOf(day),sessions=homeSessions(day);
+  const monday=mondayOf(day),sessions=homeSessions(day).filter(s=>s.key<=today);
   const days=Array.from({length:7},(_,i)=>{
     const key=addDays(monday,i),future=key>today;
     const record=future?{}:db.days[key]||{};
     const meals=Object.keys(mealNames).filter(id=>record[id] || mealRows(record,id).length);
     const other=!future && intakes(key).some(row=>row.kind!=="饮料" && row.kcal!==0);
     const fluid=future?{total:0,goal:0}:fluidState(key);
+    const workout=workoutSummary(sessions.filter(s=>s.key===key));
     return {key,future,meals,food:!!(meals.length||other),water:fluid.total,goal:fluid.goal,
       activity:Number(!!record.lunchWalk)+Number(!!record.dinnerWalk),
-      sessions:future?0:sessions.filter(s=>s.key===key).length};
+      workout,sessions:workout.count};
   });
   const count=fn=>days.filter(fn).length;
   const sum=field=>days.reduce((n,d)=>n+d[field],0);
-  return {days,foodDays:count(d=>d.food),exercise:sum("sessions"),walks:sum("activity"),
+  return {days,workout:workoutSummary(sessions),foodDays:count(d=>d.food),exercise:sum("sessions"),walks:sum("activity"),
     waterDays:count(d=>d.water>0),goalDays:count(d=>d.goal>0),
     reached:count(d=>d.goal>0 && d.water>=d.goal),water:sum("water")};
 }
@@ -165,17 +166,23 @@ function weekPage() {
   const waterText=s.goalDays?"达到饮用目标 "+s.reached+" 天":"记录饮用量 "+s.waterDays+" 天";
   const details=active.meals.map(id=>mealRows(db.days[day],id).map(row=>row.name).join("、")||mealNames[id]);
   for(const row of intakes(day)) if(!mealByKind(row.kind)) details.push(row.name);
+  const showEnergy=dietMode(day)!=="regular";
+  const weekBurn=showEnergy?burnText(s.workout):"";
   const lines=[];
   if(details.length) lines.push(esc(details.join("、")));
   if(active.water) lines.push("饮用 "+fluidText(active.water,active.goal));
   if(active.activity) lines.push("饭后活动 "+active.activity+" 次");
-  if(active.sessions) lines.push("居家运动 "+active.sessions+" 次");
+  if(active.sessions) {
+    lines.push("居家运动 "+active.sessions+" 次");
+    if(active.workout.minutes) lines.push(active.workout.minutes+" 分钟");
+    if(showEnergy && active.workout.known) lines.push(burnText(active.workout));
+  }
   return `<main class="book-main review-main">
     <header class="review-head"><h1 class="book-heading">每周回顾</h1><button data-act="tab" data-tab="profile">返回我的</button></header>
     ${current?"":'<button class="week-now" data-act="review-now">回到本周</button>'}
     <div class="week-range"><button data-act="review-prev">上周</button><b>${dateLabel} – ${formatMD(last)}</b><button data-act="review-next" ${current?"disabled":""}>下周</button></div>
     <section class="week-paper">
-      <div class="week-top"><div><h2>${current?"这一周的我":"那一周的我"}</h2><p>${highlight}</p></div><img alt="" src="${s.exercise>=2?STICKERS.yay:STICKERS.move}"></div>
+      <div class="week-top"><div><h2>${current?"这一周的我":"那一周的我"}</h2><p>${highlight}</p>${weekBurn?"<p>本周"+(s.workout.known===s.workout.count?"运动":"")+weekBurn+"</p>":""}</div><img alt="" src="${s.exercise>=2?STICKERS.yay:STICKERS.move}"></div>
       <div class="week-nums"><div><b>${s.foodDays}<small> 天</small></b>记饮食</div><div><b>${s.waterDays?Math.round(s.water/s.waterDays):"—"}<small> mL</small></b>日均饮用</div><div><b>${s.exercise}<small> 次</small></b>居家运动</div></div>
       <div class="week-grid" role="group" aria-label="按日期查看记录">
         <div class="week-key"><span>星期</span><span>日期</span><span>早中晚</span><span>饮用量</span><span>饭后</span><span>运动</span></div>${days}

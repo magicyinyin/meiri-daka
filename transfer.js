@@ -94,7 +94,9 @@
           backupCheck(Number.isInteger(value) && value>0 && value<=5000);
         } else if (field === "energyGoal") {
           backupCheck(value === 0 || Number.isInteger(value) && value >= 1200 && value <= 6000);
-        } else if (field === "firstBite" || field === "lastBite" || /^home_[A-Za-z0-9_-]{8,64}$/.test(field)) {
+        } else if (homePattern.test(field)) {
+          backupCheck(!isFuture(day) && validHomeSession(value));
+        } else if (field === "firstBite" || field === "lastBite") {
           backupCheck(Number.isInteger(value) && value >= 0 && value < 1440);
         } else if (/^eat_[A-Za-z0-9_-]{8,64}$/.test(field)) {
           backupCheck(value && Number.isInteger(value.time) && value.time >= 0 && value.time < 1440 &&

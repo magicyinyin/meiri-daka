@@ -232,3 +232,18 @@ body:has(.food-sheet[open]) { overflow:hidden; }
 .food-sheet:has([data-reference]) .food-grid:has([name=time]) { margin-top:4px; }
 .food-sheet:has([data-reference]) .food-grid label { margin:4px 0; }
 .food-sheet:has([data-reference]) .food-preview { height:90px; }
+
+/* The workout sheet keeps check-in first and details optional. */
+.food-sheet .workout-summary {
+  background:var(--done-soft); color:var(--done-ink); padding:10px 13px;
+  line-height:1.55; border-radius:14px; font-variant-numeric:tabular-nums;
+}
+.workout-form .food-grid { grid-template-columns:repeat(2,minmax(0,1fr)); gap:0 12px; }
+.workout-form .food-grid select { appearance:auto; }
+.workout-form [name=burn]::placeholder { color:#617067; opacity:1; }
+.workout-form [data-burn-note] { margin:5px 0; font-size:.88rem; line-height:1.55; }
+.workout-form [data-undo] { width:100%; color:var(--accent-ink); }
+.workout-form .food-row b { font-size:.9rem; font-weight:500; color:var(--accent-ink); }
+.workout-form .workout-source { line-height:1.6; margin:15px 0 5px; }
+.workout-source a { color:var(--done-ink); }
+.home-marks { flex-shrink:0; }

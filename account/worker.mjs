@@ -74,6 +74,17 @@ function validJournalLayout(layout) {
     return true;
   });
 }
+const workoutIds=new Set(["home","dance","video","body","weights","pilates","yoga","stretch","other"]);
+function validHomeSession(value) {
+  const minute=n=>Number.isInteger(n) && n>=0 && n<1440;
+  if(minute(value)) return true; // Original time-only check-ins.
+  if(!value || typeof value!=="object" || Array.isArray(value) || Object.keys(value).length!==5) return false;
+  const {time,kind,minutes,kcal,manual}=value;
+  return minute(time) && typeof kind==="string" && workoutIds.has(kind) &&
+    (minutes===null || Number.isInteger(minutes) && minutes>=1 && minutes<=1440) &&
+    (kcal===null || Number.isInteger(kcal) && kcal>=0 && kcal<=20000) &&
+    typeof manual==="boolean" && (manual ? kcal!==null : kcal===null || minutes!==null && kind!=="other");
+}
 function validFieldChange(change) {
   if (!allowedKeys(change, ["day","field","value"]) || !validDay(change.day)) return false;
   const { field, value } = change;
@@ -93,7 +104,10 @@ function validFieldChange(change) {
   if (field === "waterGoal") return value === null || Number.isInteger(value) && value >= 0 && value <= 10000;
   if (/^water_[A-Za-z0-9_-]{8,64}$/.test(field)) return value === null || Number.isInteger(value) && value > 0 && value <= 5000;
   if (field === "energyGoal") return value === null || value === 0 || Number.isInteger(value) && value >= 1200 && value <= 6000;
-  if (field === "firstBite" || field === "lastBite" || /^home_[A-Za-z0-9_-]{8,64}$/.test(field)) {
+  if (/^home_[A-Za-z0-9_-]{8,64}$/.test(field)) {
+    return value===null || change.day<=new Date(Date.now()+8*3600000).toISOString().slice(0,10) && validHomeSession(value);
+  }
+  if (field === "firstBite" || field === "lastBite") {
     return value === null || Number.isInteger(value) && value >= 0 && value < 1440;
   }
   if (/^eat_[A-Za-z0-9_-]{8,64}$/.test(field)) {
