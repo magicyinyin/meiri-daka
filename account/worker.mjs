@@ -49,11 +49,17 @@ function validExtra(item) {
   return allowedKeys(item, ["id","title","done"]) && shortText(item.id, 100) &&
     shortText(item.title, 80) && typeof item.done === "boolean";
 }
+const dietActions = new Set(["water","pair","walk","color","fish","grain","egg","beans","lean","steam","sauce","light","greens","fruit","leaf"]);
 function validFieldChange(change) {
   if (!allowedKeys(change, ["day","field","value"]) || !validDay(change.day)) return false;
   const { field, value } = change;
   if (!Object.hasOwn(change, "value")) return false;
   if (typeof field !== "string") return false;
+  if (field === "dietPlan") {
+    return value === null || allowedKeys(value,["mode","actions"]) && ["window","energy","regular"].includes(value.mode) &&
+      Array.isArray(value.actions) && new Set(value.actions).size===value.actions.length && value.actions.every(id=>dietActions.has(id));
+  }
+  if (field.startsWith("habit_") && dietActions.has(field.slice(6))) return value === null || typeof value === "boolean";
   if (field === "energyGoal") return value === null || value === 0 || Number.isInteger(value) && value >= 1200 && value <= 6000;
   if (field === "firstBite" || field === "lastBite" || /^home_[A-Za-z0-9_-]{8,64}$/.test(field)) {
     return value === null || Number.isInteger(value) && value >= 0 && value < 1440;

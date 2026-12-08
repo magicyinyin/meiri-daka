@@ -237,3 +237,23 @@ test("meal and home workout events sync independently and stay private", async (
   await call("a",path,"PATCH",changes(day,"home_abcdefgh",null));
   assert.equal((await read(call("a",path))).days[day].home_ijklmnop,800);
 });
+
+test("diet choices sync per account, rejecting profile fields and invalid habit IDs",async()=>{
+  const {call}=session();
+  const patch=(key,value)=>call("a","/api/book","PATCH",changes(day,key,value));
+  for(const mode of ["regular","energy","window"]) {
+    const plan={mode,actions:["walk","color","water","fish"]};
+    assert.equal((await patch("dietPlan",plan)).status,200);
+    assert.deepEqual((await read(call("a","/api/book"))).days[day].dietPlan,plan);
+  }
+  assert.equal((await patch("habit_water",true)).status,200);
+  assert.equal((await patch("habit_water",1)).status,400);
+  assert.equal((await patch("habit_unknown",true)).status,400);
+  for(const invalid of [{mode:"window",actions:[],weight:55},{mode:"regular",actions:["walk","walk"]},
+    {mode:"fast",actions:[]},{mode:"energy",actions:["constructor"]},{mode:"energy",actions:null}]) {
+    assert.equal((await patch("dietPlan",invalid)).status,400);
+  }
+  assert.deepEqual((await read(call("b","/api/book"))).days,{});
+  assert.equal((await patch("dietPlan",null)).status,200);
+  assert.equal((await patch("habit_water",null)).status,200);
+});

@@ -10,7 +10,9 @@
 | 周历中的当日完成条件 | `function goalLine` |
 | 首页项目和当天安排 | `CARDS`、`focusField`、`focusCard`、`main` |
 | 按生效日期取每周计划 | `normalizePlans`、`activePlan`、`planItems`、`savePlanDraft` |
-| 早餐、午餐、晚餐 | `breakfastSection`、`lunchSection`、`dinnerSection` |
+| 首次设置、六个入口、按日期生效的饮食偏好 | `diet-plan.js` 的 `renderDietSetup`、`dailyCore`、`dietFor` |
+| 合并三餐、控时控卡、晚饭和每周运动 | `nutrition.js` 的 `editIntake`、`windowFor`、`dinnerIdeas`、`homeSessions` |
+| 原有早餐、午餐、晚餐搭配 | `breakfastSection`、`lunchSection`、`dinnerSection` |
 | 项目拍照、自动抠图和本机保存 | `recordMealPhoto`、`cutMealSticker`、`saveMealSticker` |
 | 今晚预备 | `function prepSection` |
 | 周末两餐和放纵餐 | `weekendMeal`、`setIndulgent` |

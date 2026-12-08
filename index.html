@@ -718,19 +718,20 @@
 </style>
 <link rel="stylesheet" href="journal.css?v=20261207turn">
 <link rel="stylesheet" href="journal-shell.css?v=20261203collage">
-<link rel="stylesheet" href="nutrition.css?v=20261208">
+<link rel="stylesheet" href="nutrition.css?v=20261208plan">
 </head>
 <body>
 <div id="app"></div>
 <dialog id="photo-viewer" aria-label="照片贴纸"><img alt="放大的照片贴纸"><form method="dialog"><button type="submit">关闭</button></form></dialog>
 <noscript><p class="noscript">请打开浏览器的 JavaScript。这个页面要靠它打卡，并把记录留在这台设备上。</p></noscript>
 <script src="account/sync.js?v=20261203collage"></script>
-<script src="transfer.js?v=20261208"></script>
+<script src="transfer.js?v=20261208plan"></script>
 <script src="journal.js?v=20261208"></script>
 <script src="memos.js?v=20261203collage"></script>
 <script src="food-recognition.js?v=20261208"></script>
-<script src="nutrition.js?v=20261208"></script>
-<script src="book-ui.js?v=20261208"></script>
+<script src="nutrition.js?v=20261208plan"></script>
+<script src="diet-plan.js?v=20261208plan"></script>
+<script src="book-ui.js?v=20261208plan"></script>
 <script>
   var STORAGE_KEY = "meal-habit-checkin-v1";
   var WEEK_SHORT = ["一", "二", "三", "四", "五", "六", "日"];
@@ -914,7 +915,11 @@
     return fields;
   }
 
-  function satisfied(field, d) {
+  function satisfied(field, d, key) {
+    if (dietFor(key || selected)) {
+      if (field === "strength") return !!d.strength || Object.keys(d).some(id => homePattern.test(id));
+      return !!d[field];
+    }
     return !!(d[field] || (d.reduced && (field === "dinnerWalk" || field === "strength")));
   }
 
@@ -922,14 +927,15 @@
     var d = get(key);
     var wd = weekdayIndex(key);
     var req = requiredFields(key);
-    var done = req.filter(function (field) { return satisfied(field, d); }).length;
-    var started = wd >= 5
+    var done = req.filter(function (field) { return satisfied(field, d, key); }).length;
+    var started = dietFor(key) ? satisfied("strength",d,key) : wd >= 5
       ? !!(d.meal1Done || d.meal2Done || d.strength || d.reduced || d.walkOptional)
       : !!(d.breakfastDone || d.lunchDone || d.dinnerDone || d.lunchWalk || d.dinnerWalk || d.strength || d.reduced || d.prepBreakfast || d.prepLunch || d.prepVeg);
     return { done: done, total: req.length, complete: req.length > 0 && done === req.length, started: started || done > 0 };
   }
 
   function goalLine(key) {
+    if (dietFor(key)) return "三餐和两次饭后活动共 5 项，居家运动每周记 2–3 次。";
     if (activePlan(key)) {
       var count = requiredFields(key).length;
       return count ? "按你的每周计划，这天共有 " + count + " 项打卡。" : "这天没有必做项目。";
@@ -1007,7 +1013,7 @@
   }
 
   function lunchSection(key, d, future) {
-    var html = '<p class="lead">工作日午餐固定是这一份。虾、牛排、蒸鸡腿轮着吃。</p>' +
+    var html = '<p class="lead">原计划的午餐搭配，可按自己的口味调整。</p>' +
       portions([
         ["160 g", "已配好的杂粮杂豆饭，熟重"],
         ["300 g", "蔬菜"],
@@ -1028,7 +1034,7 @@
 
   function prepSection(key, d, future) {
     if (weekdayIndex(key) === 4) {
-      return '<p class="lead">周末每天两餐，今晚可以省去备餐。煮了红薯、紫薯、玉米或鸡蛋，也可以记一笔。</p>' +
+      return '<p class="lead">今晚可以省去备餐。煮了红薯、紫薯、玉米或鸡蛋，也可以记一笔。</p>' +
         check("prepBreakfast", "煮了早餐食材", d.prepBreakfast, future);
     }
     var tomorrow = addDays(key, 1);
@@ -1200,6 +1206,14 @@
   };
 
   function cardNote(field, d) {
+    if (dietFor(selected)) {
+      if (isMeal(field)) {
+        var meal = d["eat_"+field];
+        return meal ? clockText(meal.time)+" · "+meal.name : "拍下这一餐，收进手账。";
+      }
+      if (field === "strength") return "本周居家运动已记 "+homeSessions(selected).length+" 次，完成 2 次就达标。";
+      if (field === "lunchWalk" || field === "dinnerWalk") return "按自己的节奏，起来走一走。";
+    }
     if (field === "breakfastDone") {
       var choice = d.breakfast || get(addDays(selected, -1)).prepChoice;
       var breakfast = BREAKFASTS.find(function (b) { return b.id === choice; });
@@ -1296,14 +1310,18 @@
   }
 
   function agendaFields(key) {
+    if (dietFor(key)) return dailyCore.slice();
     return planItems(key).map(function (item) { return item.id; });
   }
 
   function requiredFields(key) {
+    if (dietFor(key)) return dailyCore.filter(id => id !== "strength");
     return agendaFields(key).filter(function (id) { return id !== "fridayPrep" && id !== "weekendActivity"; });
   }
 
   function planCard(field, key) {
+    if (dietFor(key) && (field === "lunchWalk" || field === "dinnerWalk")) return {...CARDS[field],shortTitle:CARDS[field].title};
+    if (field === "strength" && dietFor(key)) return {title:"运动打卡",shortTitle:"运动打卡",sticker:"move",action:"记录运动"};
     if (Object.hasOwn(CARDS, field)) return CARDS[field];
     var item = planItems(key).find(function (entry) { return entry.id === field; });
     return item && customPlanId(item.id) ? { title: item.title, action: "完成打卡", sticker: "yay" } : null;
@@ -1343,12 +1361,12 @@
         planControl("down", "↓", item.id, "下移" + title, index === items.length - 1) +
         planControl("remove", "移除", item.id, "移除" + title) + '</div></li>';
     }).join("");
-    var absent = allowedPlanFields(planWeekday).filter(function (id) { return !items.some(function (item) { return item.id === id; }); });
+    var absent = allowedPlanFields(planWeekday).filter(function (id) { return !dailyCore.includes(id) && !items.some(function (item) { return item.id === id; }); });
     var choices = absent.map(function (id) { return '<option value="' + id + '">' + esc(CARDS[id].title) + '</option>'; }).join("");
     return '<section id="plan-editor" class="plan-editor"><h2>编辑每周计划</h2>' +
-      '<p class="plan-note">选一天调整项目和顺序，保存后从今天起生效。</p>' +
+      '<p class="plan-note">三餐、两次饭后活动和运动固定显示。其他项目收在当天的「更多记录」中。</p>' +
       '<div class="plan-days" role="group" aria-label="编辑星期">' + days + '</div>' +
-      (rows ? '<ol class="plan-rows">' + rows + '</ol>' : '<p class="plan-note">这天留空，可作为休息日。</p>') +
+      (rows ? '<ol class="plan-rows">' + rows + '</ol>' : '<p class="plan-note">这天没有额外项目。</p>') +
       '<div class="plan-add"><select data-plan-choice aria-label="要添加的项目"><option value="">自定义项目</option>' +
       choices + '</select><input data-plan-new maxlength="60" aria-label="新项目名称" placeholder="项目名称">' +
       planControl("add","添加") + '</div>' +
@@ -1371,7 +1389,11 @@
       return false;
     }
     var from = todayKey();
-    var version = normalizePlans([{ from: from, week: planDraft }])[0];
+    var week = planDraft.map(function (extras, wd) {
+      var day = addDays(from, (wd - weekdayIndex(from) + 7) % 7);
+      return planItems(day).filter(item => dailyCore.includes(item.id)).concat(extras);
+    });
+    var version = normalizePlans([{ from: from, week: week }])[0];
     if (!version) {
       planFeedback = "自定义项目需要填写名称。";
       return false;
@@ -1399,7 +1421,7 @@
       planWeekday = weekdayIndex(today);
       planDraft = WEEK_SHORT.map(function (_, wd) {
         var representative = addDays(today, (wd - planWeekday + 7) % 7);
-        return planItems(representative).map(function (item) { return Object.assign({}, item); });
+        return planItems(representative).filter(item => !dailyCore.includes(item.id)).map(function (item) { return Object.assign({}, item); });
       });
       planFeedback = "";
       planBase = JSON.stringify(db.plans || []);
@@ -1898,7 +1920,7 @@
         image.removeAttribute("data-saved-sticker");
       }
       var label = controls.querySelector("[data-camera-label]");
-      if (label) label.textContent = url ? "重拍" : isMeal(field) ? "拍餐前照" : "拍照";
+      if (label) label.textContent = url ? "重拍" : isMeal(field) ? "拍照打卡" : "拍照";
       var remove = controls.querySelector(".photo-remove");
       if (remove) remove.hidden = !url;
       controls.querySelectorAll("input, .photo-remove").forEach(function (el) { el.disabled = photoBusy; });
@@ -2003,6 +2025,14 @@
     showPhotoState();
     try {
       var source = await decodeMealPhoto(file);
+      if (epoch !== photoEpoch) return;
+      if (isMeal(field)) {
+        photoMessage = null;
+        if (selected === day && bookTab === "today" && !app.querySelector("dialog[open]")) {
+          editIntake(day, "eat_" + field, {kind:mealNames[field]}, source);
+        }
+        return;
+      }
       var canvas, framed = false;
       try { canvas = await cutMealSticker(source); }
       catch (err) { canvas = framedPhoto(source); framed = true; }
@@ -2013,9 +2043,6 @@
       if (/^(custom_|extra_|memo_)/.test(field) && title) {
         ensure(day)["label_" + field] = title;
         save();
-      }
-      if (isMeal(field) && selected === day && bookTab === "today" && !app.querySelector("dialog[open]")) {
-        editIntake(day, "eat_" + field, {kind:mealNames[field]}, source);
       }
       photoMessage.text = framed ? "已保留完整场景，做成相框贴纸。" : "照片贴纸已保存。";
     } catch (err) {
@@ -2059,17 +2086,23 @@
     }
     var card = planCard(field, selected);
     var done = satisfied(field, d);
-    var reduced = done && !d[field];
+    var reduced = done && !d[field] && !dietFor(selected);
     var status = future ? "安排预览" : !card.action ? "可选项目" : reduced ? "已减量" : done ? "已打卡" : "待打卡";
     var html = '<section class="focus-card" data-focus="' + field + '"><div class="focus-body">' +
       cardIntro(card.title, cardNote(field, d), status, card.sticker || "meal");
     html += photoControls(selected, field, future);
-    if (card.action) {
+    if (dietFor(selected) && field === "strength") {
+      if (!future) html += '<button class="focus-primary" data-food="home">记录居家运动</button>';
+    } else if (dietFor(selected) && isMeal(field)) {
+      if (!future) html += '<div class="meal-quick"><button data-food="meal" data-field="'+field+'">'+
+        (d["eat_"+field] ? "查看饮食" : "手动记餐")+'</button><button data-act="focus-toggle" data-field="'+field+'">'+
+        (done ? "仅撤销打卡" : "只打卡")+'</button></div>';
+    } else if (card.action) {
       if (!future) {
         html += '<button type="button" class="focus-primary" data-act="focus-toggle" data-field="' + (reduced ? "reduced" : field) + '">' +
           (reduced ? "撤销减量" : done ? "撤销这项打卡" : card.action) + '</button>';
       }
-      if (card.detail) html += '<details data-focus-details' + (detailsOpen ? " open" : "") + '><summary>' + card.detail + '</summary><div class="focus-details">' +
+      if (card.detail && !(dietFor(selected) && field === "dinnerWalk")) html += '<details data-focus-details' + (detailsOpen ? " open" : "") + '><summary>' + card.detail + '</summary><div class="focus-details">' +
         cardDetail(field, d, future) + '</div></details>';
     } else {
       html += '<div class="focus-details">' + cardDetail(field, d, future) + '</div>';
@@ -2080,22 +2113,31 @@
   function main(detailsOpen) {
     var d = get(selected);
     var fields = agendaFields(selected);
-    var field = focusField(fields, d);
+    var other = dietFor(selected) ? planItems(selected).filter(item => !dailyCore.includes(item.id)) : [];
+    var field = focusField(fields.concat(other.map(item => item.id)), d);
     var future = isFuture(selected);
     var html = focusCard(field, d, future, detailsOpen === field);
     if (fields.includes(lastMarked) && d[lastMarked]) html += '<p class="last-action" role="status"><span>已记录 · ' + esc(planCard(lastMarked, selected).title) +
-      '</span><button type="button" data-act="undo-last">撤销</button></p>';
+      '</span><button type="button" data-act="undo-last">' + (d["eat_"+lastMarked] ? "仅撤销打卡" : "撤销") + '</button></p>';
     html += '<section class="day-path" aria-labelledby="path-title"><div class="path-head"><h2 id="path-title">当天安排</h2><small>点选切换</small></div><div class="path-stops">';
     fields.forEach(function (id) {
       var itemCard = planCard(id, selected);
       var optional = !itemCard.action;
       var done = optional ? (id === "fridayPrep" ? d.prepBreakfast : d.walkOptional || d.strength || d.reduced) : satisfied(id, d);
-      var state = done ? (!optional && !d[id] ? "已减量" : "已记录") : optional ? "可选" : "待打卡";
+      var state = done ? (!optional && !d[id] && !dietFor(selected) ? "已减量" : "已记录") : optional ? "可选" : "待打卡";
       html += '<button type="button" class="path-stop' + (done ? ' done' : '') + (id === field ? ' current' : '') + '" data-act="pick" data-field="' + id +
         '" aria-pressed="' + (field === id) + '" aria-label="' + esc(itemCard.title + '，' + state) +
         '"><span class="path-dot" aria-hidden="true"></span><span class="path-label">' + esc(itemCard.shortTitle || itemCard.title) + '</span></button>';
     });
-    return html + '</div></section>' + extrasSection(d, future);
+    html += '</div></section>';
+    if (!dietFor(selected)) return html + extrasSection(d, future);
+    if (!future) html += '<section class="nutrition">'+homePanel(selected)+dailyPreferences(selected,dietFor(selected))+'</section>';
+    var mealOptions = ["breakfastDone","lunchDone","dinnerDone"].map(function(id) {
+      return '<details class="legacy-meal"><summary>'+mealNames[id]+'搭配</summary>'+cardDetail(id,d,future)+'</details>';
+    }).join("");
+    return html + '<details class="diet-other"><summary>更多记录</summary>' + other.map(function (item) {
+      return '<button data-act="pick" data-field="'+item.id+'">'+esc(planCard(item.id,selected).title)+'</button>';
+    }).join("") + extrasSection(d,future) + mealOptions + '</details>';
   }
 
   function footer() {
@@ -2146,6 +2188,7 @@
     }
     if (act === "photo-remove") { removeMealPhoto(el); return; }
     if (act === "pick") {
+      lastMarked = "";
       pickedField = el.dataset.field;
       render(false);
       app.querySelector(".focus-title")?.focus({ preventScroll: true });
@@ -2235,7 +2278,7 @@
     }
     if (act === "toggle" || act === "focus-toggle" || act === "undo-last") {
       var fname = act === "undo-last" ? lastMarked : el.dataset.field;
-      if (!Object.hasOwn(FIELDS, fname) && !(customPlanId(fname) && requiredFields(selected).includes(fname))) return;
+      if (!Object.hasOwn(FIELDS, fname) && !(customPlanId(fname) && planItems(selected).some(item => item.id === fname))) return;
       var day = ensure(selected);
       day[fname] = !day[fname];
       if (act === "focus-toggle") {

@@ -81,6 +81,10 @@
           backupCheck(value && typeof value.title === "string" && value.title.length <= 120 &&
             typeof value.body === "string" && value.body.length <= 3000 && (value.title.trim() || value.body.trim()) &&
             Object.keys(value).every(k => k === "title" || k === "body"));
+        } else if (field === "dietPlan") {
+          backupCheck(validDietPlan(value));
+        } else if (field.startsWith("habit_") && Object.hasOwn(dietActions,field.slice(6))) {
+          backupCheck(typeof value==="boolean");
         } else if (field === "energyGoal") {
           backupCheck(value === 0 || Number.isInteger(value) && value >= 1200 && value <= 6000);
         } else if (field === "firstBite" || field === "lastBite" || /^home_[A-Za-z0-9_-]{8,64}$/.test(field)) {

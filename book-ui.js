@@ -45,7 +45,7 @@ function bookPhotoAllowed(day, field) {
   if (!backupDay(day) || isFuture(day) || cloudMode && cloudState !== "ready") return false;
   if (recMemo(field)) return !!get(day)[field];
   if (field.startsWith("extra_")) return extrasOf(get(day)).some(function (item) { return "extra_" + item.id === field; });
-  return agendaFields(day).includes(field);
+  return agendaFields(day).includes(field) || planItems(day).some(item=>item.id===field);
 }
 
 function bookDayNote() {
@@ -56,18 +56,6 @@ function bookDayNote() {
     (stored ? '今天的小事 · 已记下' : '记一句今天的小事') + '</summary><form class="note-form" data-note-form><label>今天想记住什么？' +
     '<textarea name="journalNote" maxlength="300" rows="3" placeholder="散步时，第一次闻到了桂花香。">' + esc(draft) +
     '</textarea></label><button type="submit">保存到当天手账</button></form></details>';
-}
-
-function bookFirstPlan() {
-  return '<section class="account-card first-plan"><img src="' + STICKERS.yay + '" alt="" width="72" height="72"><h2>你的日常清单</h2>' +
-    '<p class="book-sub">想把哪几件事放进一天？可以自己写，也可以从一份饮食与活动清单开始改。</p>' +
-    '<div class="book-actions"><button class="book-button primary" data-act="first-plan" data-kind="own">自己写清单</button>' +
-    '<button class="book-button" data-act="first-plan" data-kind="sample">使用饮食示例</button></div></section>';
-}
-function bookNeedsFirstPlan() {
-  return cloudMode && !(db.plans || []).length && !Object.values(db.days).some(function (rec) {
-    return Object.keys(CARDS).some(function (id) { return rec[id] === true; });
-  });
 }
 
 function bookProfile() {
@@ -81,7 +69,8 @@ function bookProfile() {
     '<p class="book-sub">备份包含本机的勾选、计划、备忘和贴纸。你可以自行导入登录后的手账。</p>' +
     '<button class="book-button" data-act="book-export">导出本机手账</button>';
   return '<main class="book-main"><h1 class="book-heading">我的</h1><section class="account-card">' + login +
-    '<button type="button" class="book-button" data-food="goal">每日热量目标 · ' + (energyGoal(todayKey()) || '估算') + '</button>' +
+    '<button class="book-button" data-act="choose-diet">饮食目标与模板 · '+dietModes[dietMode(todayKey())][0]+'</button>' +
+    (dietMode(todayKey())==="regular" ? "" : '<button type="button" class="book-button" data-food="goal">每日热量目标 · ' + (energyGoal(todayKey()) || '估算') + '</button>') +
     '<p class="book-notice" role="status" data-cloud-status></p></section>' + planEditorSection() +
     (weatherEnabled() ? '<button type="button" class="book-button" data-act="weather-off">关闭本机自动天气</button>' : '') +
     '<details class="account-card"><summary>手账数据</summary>' + data +
@@ -135,7 +124,7 @@ async function bookDrawDays(container, stamp) {
     var done = new Map();
     fields.forEach(function (field) {
       var checked = field === "fridayPrep" ? record.prepBreakfast : field === "weekendActivity" ?
-        record.walkOptional || record.strength || record.reduced : satisfied(field,record);
+        record.walkOptional || record.strength || record.reduced : satisfied(field,record,day);
       if (checked) done.set(field,bookItemLabel(day,field));
     });
     extrasOf(record).forEach(function (extra) { if (extra.done) done.set("extra_" + extra.id, extra.title); });
@@ -196,13 +185,18 @@ function renderBook(keepScroll) {
   var y = keepScroll ? window.scrollY : 0;
   var weekOpen = keepScroll && app.querySelector("[data-week][open]");
   var details = keepScroll && app.querySelector("[data-focus-details][open]");
+  var openOther = keepScroll && app.querySelector(".diet-other[open]");
+  var openHabits = keepScroll && app.querySelector(".food-habits[open]");
   var detailId = details && details.closest(".focus-card").dataset.focus;
   var stamp = ++bookRenderVersion;
   if (bookDispose) { bookDispose(); bookDispose = null; }
   if (cloudMode && cloudState !== "ready") app.innerHTML = bookGate();
+  else if (!dietFor(todayKey()) || bookTab === "setup") renderDietSetup();
   else if (bookTab === "today") {
-    app.innerHTML = '<header class="top">' + (bookNeedsFirstPlan() ? '<div class="col"><p class="eyebrow">' + WEEK_LONG[weekdayIndex(selected)] + '</p><h1>' + formatMD(selected) + '</h1></div>' : header(weekOpen)) + '</header><main class="col">' + nutritionPanel(selected) + (bookNeedsFirstPlan() ? bookFirstPlan() + extrasSection(get(selected), isFuture(selected)) : main(detailId)) +
+    app.innerHTML = '<header class="top">' + header(weekOpen) + '</header><main class="col">' + nutritionPanel(selected) + main(detailId) +
       bookDayNote() + memoComposer(selected) + '<p class="book-notice" data-book-status role="status"></p></main>' + bookNav();
+    if (openOther && app.querySelector(".diet-other")) app.querySelector(".diet-other").open=true;
+    if (openHabits && app.querySelector(".food-habits")) app.querySelector(".food-habits").open=true;
     loadDayPhotos();
   } else if (bookTab === "profile") { app.innerHTML = bookProfile() + bookNav(); bookCloudStatus(); }
   else {
@@ -232,21 +226,8 @@ function handleBookAction(el) {
     return true;
   }
   if (cloudMode && cloudState !== "ready") return true;
-  if (action === "first-plan" && bookNeedsFirstPlan()) {
-    var start = todayKey(), firstDay = mondayOf(start);
-    if (el.dataset.kind === "sample") {
-      db.plans = [{from:start,week:WEEK_SHORT.map(function (_, index) {
-        return defaultAgendaFields(addDays(firstDay,index)).map(function (id) { return {id:id}; });
-      })}];
-      save();
-    } else {
-      bookTab = "profile"; planWeekday = weekdayIndex(start);
-      planDraft = WEEK_SHORT.map(function () { return []; });
-      planBase = JSON.stringify(db.plans || []);
-      planFeedback = "选一个星期几，写下想做的事。";
-    }
-    renderBook(false);
-    return true;
+  if (action === "choose-diet") {
+    bookTab="setup"; renderBook(false); return true;
   }
   if (action === "tab" || action === "book-mode") {
     if (action === "tab") {
@@ -315,7 +296,7 @@ function startBook() {
       if (document.visibilityState !== "visible") return;
       var version = bookRenderVersion;
       refreshCloud().then(function (ok) {
-        if (ok && version === bookRenderVersion && !planDraft && !app.querySelector("[data-memo-editor], .food-sheet[open]") && !bookNoteDrafts.size &&
+        if (ok && version === bookRenderVersion && !planDraft && !app.querySelector("[data-diet-setup], [data-memo-editor], .food-sheet[open]") && !bookNoteDrafts.size &&
           !photoBusy && !app.querySelector("input:focus,textarea:focus")) renderBook(true);
       });
     }
