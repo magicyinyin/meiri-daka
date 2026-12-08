@@ -151,12 +151,11 @@ function nutritionSummary(day) {
   const pieces = [], mode=dietMode(day);
   if (mode==="window" && times.length) pieces.push("第一口 "+clockText(Math.min(...times)));
   if (mode==="window" && Number.isInteger(data.lastBite) && data.lastBite >= Math.max(...times)) pieces.push("最后一口 "+clockText(data.lastBite));
-  if (mode!=="regular" && rows.length) pieces.push("已记 "+energyTotal(rows)+" 千卡"+(rows.some(r=>r.kcal===null)?"（待补）":""));
   const fluid=fluidState(day);
   if(fluid.total) pieces.push("饮用量 "+fluid.total+" mL");
   const workouts = Object.keys(data).filter(k=>homePattern.test(k)).length;
   if (workouts) pieces.push("居家运动 "+workouts+" 次");
-  const details = rows.map(r=>clockText(r.time)+"　"+r.name+(mode==="regular"?"":"　"+(r.kcal===null?"待补":r.kcal+" 千卡")));
+  const details = rows.map(r=>clockText(r.time)+"　"+r.name);
   return [pieces.join(" · "),...details].filter(Boolean).join("\n");
 }
 
