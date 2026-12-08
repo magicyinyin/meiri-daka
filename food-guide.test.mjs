@@ -129,3 +129,22 @@ test("meal inspiration uses the day's complete estimates, respects preferences a
   ctx.db={days:{[day]:{...data,dietPlan:{mode:"regular",actions:[]}}}};
   assert.equal(plan().left,null);
 });
+
+test("food preferences shape a meal and one relevant hint, without a second checklist",()=>{
+  const day="2026-12-06";
+  const actions=["pair","walk","fish","grain","egg","lean","steam","greens","leaf","color","light","water"];
+  const data={dietPlan:{mode:"energy",actions},energyGoal:1800};
+  ctx.db={days:{[day]:data}};
+  const breakfast=guide.parse("面包").items;
+  assert.match(ctx.foodHint(breakfast,"早餐",day),/水煮蛋/);
+  data.eat_breakfastDone={kind:"早餐",name:"鸡蛋",kcal:78,time:490};
+  assert.doesNotMatch(ctx.foodHint(breakfast,"早餐",day,"eat_next0001"),/水煮蛋/);
+  assert.match(ctx.foodHint(guide.parse("米饭").items,"午餐",day),/鲈鱼/);
+  const top=ctx.dinnerIdeas(ctx.intakes(day),ctx.dinnerPlan(day,ctx.intakes(day)),actions)[0];
+  assert.equal(top.main,"清蒸鲈鱼");
+  assert.equal(top.staple,"杂粮饭");
+  assert.ok(top.name.includes("菠菜") && top.name.includes("彩椒"));
+  assert.equal(top.tip,"蒸煮时加两片姜和一点葱花提味");
+  assert.equal(guide.parse(top.name).unknown.length,0);
+  assert.equal(total(top.name).kcal,top.total);
+});

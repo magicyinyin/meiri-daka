@@ -107,6 +107,8 @@
           backupCheck(validLuoboPiece(value) && !isFuture(day));
         } else if (field === "luoboSticker") {
           backupCheck(validLuobo(value) && !isFuture(day));
+        } else if (field === "journalLayout") {
+          backupCheck(!isFuture(day) && validJournalLayout(value));
         } else if (field === "journalArrangement") {
           backupCheck(value === "cascade" || value === "fan");
         } else if (field === "weatherStamp") {

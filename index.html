@@ -685,8 +685,7 @@
   .photo-status:empty, .meal-photo-tools:has(.photo-status:only-child:empty) { display: none; }
   .photo-preview { padding: 3px; width: 100%; background: transparent; border: 0; border-radius: 12px; }
   .photo-preview [data-saved-sticker], #photo-viewer img { filter: drop-shadow(1px 1px 0 white) drop-shadow(-1px -1px 0 white) drop-shadow(0 3px 2px #6b473f33); }
-  .path-stop.with-photo { position: relative; }
-  .path-photo { position: absolute; right: 3px; top: 1px; width: 24px; height: 24px; object-fit: contain; }
+
   #photo-viewer { width: min(90vw, 480px); padding: 18px; border: 1.5px solid var(--outline); border-radius: 20px; background: var(--card); text-align: center; }
   #photo-viewer::backdrop { background: #40281f77; }
   #photo-viewer img { max-width: 100%; max-height: 67vh; object-fit: contain; }
@@ -725,9 +724,9 @@
   .extra-sticker { margin: 0 4px 6px 28px; }
   .extra-sticker > summary { cursor: pointer; color: var(--muted); font-size: .875rem; }
 </style>
-<link rel="stylesheet" href="journal.css?v=20261208stickers">
+<link rel="stylesheet" href="journal.css?v=20261208paper">
 <link rel="stylesheet" href="journal-shell.css?v=20261208petal">
-<link rel="stylesheet" href="nutrition.css?v=20261208meals">
+<link rel="stylesheet" href="nutrition.css?v=20261208paper">
 <link rel="stylesheet" href="review.css?v=20261208profile">
 </head>
 <body>
@@ -735,15 +734,15 @@
 <dialog id="photo-viewer" aria-label="照片贴纸"><img alt="放大的照片贴纸"><form method="dialog"><button type="submit">关闭</button></form></dialog>
 <noscript><p class="noscript">请打开浏览器的 JavaScript。这个页面要靠它打卡，并把记录留在这台设备上。</p></noscript>
 <script src="account/sync.js?v=20261203collage"></script>
-<script src="transfer.js?v=20261208stickers"></script>
-<script src="journal.js?v=20261208stickers"></script>
+<script src="transfer.js?v=20261208paper"></script>
+<script src="journal.js?v=20261208paper"></script>
 <script src="memos.js?v=20261203collage"></script>
 <script src="food-recognition.js?v=20261208food"></script>
-<script src="food-guide.js?v=20261208meals"></script>
-<script src="nutrition.js?v=20261208meals"></script>
-<script src="diet-plan.js?v=20261208icon2"></script>
+<script src="food-guide.js?v=20261208paper"></script>
+<script src="nutrition.js?v=20261208paper"></script>
+<script src="diet-plan.js?v=20261208paper"></script>
 <script src="review.js?v=20261208meals"></script>
-<script src="book-ui.js?v=20261208meals"></script>
+<script src="book-ui.js?v=20261208paper"></script>
 <script>
   var STORAGE_KEY = "meal-habit-checkin-v1";
   var WEEK_SHORT = ["一", "二", "三", "四", "五", "六", "日"];
@@ -1899,19 +1898,6 @@
   }
 
   function showPhotoState() {
-    app.querySelectorAll(".path-stop").forEach(function (stop) {
-      var url = photoUrls[selected + "/" + stop.dataset.field];
-      var thumb = stop.querySelector(".path-photo");
-      stop.classList.toggle("with-photo", !!url);
-      if (!url) { if (thumb) thumb.remove(); return; }
-      if (!thumb) {
-        thumb = document.createElement("img");
-        thumb.className = "path-photo";
-        thumb.alt = "";
-        stop.prepend(thumb);
-      }
-      if (thumb.src !== url) thumb.src = url;
-    });
     app.querySelectorAll(".meal-photo-tools").forEach(function (controls) {
       var day = controls.dataset.photoDay, field = controls.dataset.photoField;
       var url = photoUrls[day + "/" + field];
@@ -1941,7 +1927,6 @@
     if (cloudMode && cloudState !== "ready") return;
     var slots = new Map();
     function add(day,field) { if (day && field) slots.set(day + "/" + field, [day,field]); }
-    app.querySelectorAll(".path-stop").forEach(function (el) { add(selected,el.dataset.field); });
     app.querySelectorAll(".meal-photo-tools").forEach(function (el) { add(el.dataset.photoDay,el.dataset.photoField); });
     showPhotoState();
     var entries = Array.from(slots.entries());
@@ -2140,7 +2125,7 @@
     });
     html += '</div></section>';
     if (!dietFor(selected)) return html + extrasSection(d, future);
-    if (!future) html += '<section class="nutrition">'+homePanel(selected)+dailyPreferences(selected,dietFor(selected))+'</section>';
+    if (!future) html += '<section class="nutrition">'+homePanel(selected)+'</section>';
     var mealOptions = ["breakfastDone","lunchDone","dinnerDone"].map(function(id) {
       return '<details class="legacy-meal"><summary>'+mealNames[id]+'搭配</summary>'+cardDetail(id,d,future)+'</details>';
     }).join("");

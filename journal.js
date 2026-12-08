@@ -94,16 +94,11 @@
     });
     var index = Math.max(0, dates.indexOf(handlers.initialDay || handlers.today));
     if (dates.length) head.append(select);
-    var arrange = element("button", "journal-arrange", "换个摆法");
-    arrange.type = "button";
-    arrange.hidden = true;
-    if (handlers.onArrange) (handlers.arrangeBar || head).append(arrange);
-    var addSticker = element("button", "journal-add-sticker", "＋贴纸");
-    addSticker.type = "button";
-    addSticker.setAttribute("aria-label", "添加萝卜贴纸");
-    if (handlers.onAddSticker) (handlers.arrangeBar || head).append(addSticker);
-    addSticker.onclick = function () {
-      if (!fold && current && !addSticker.disabled) handlers.onAddSticker(dates[index],current.node);
+    var decorate = element("button", "journal-add-sticker", "装扮");
+    decorate.type = "button";
+    if (handlers.onDecorate) (handlers.arrangeBar || head).append(decorate);
+    decorate.onclick = function () {
+      if (!fold && current && !decorate.disabled) handlers.onDecorate(dates[index],current.node);
     };
     var content = element("div", "journal-content");
     page.append(content);
@@ -139,6 +134,7 @@
     page.append(viewer);
 
     function discard(leaf) {
+      leaf.disposeLayout?.();
       leaf.node.remove();
       leaf.node.querySelectorAll(".journal-thumb").forEach(function (image) {
         URL.revokeObjectURL(image.src);
@@ -228,7 +224,10 @@
 
     // A preview owns its photos, but only a committed leaf controls the date and actions.
     function buildLeaf(day) {
-      var rearrange = null;
+      function movable(node,id) {
+        node.dataset.moveId = id;
+        return node;
+      }
       var items = Array.from(itemsForDay(day).entries());
       if (handlers.orderForDay) {
         var fields = handlers.orderForDay(day).concat((memos[day] || []).map(function (memo) { return memo.field; }));
@@ -243,12 +242,12 @@
       block.dataset.paper = cornflower ? "cornflower" : "strawberry";
       var title = element("header", "journal-day-title");
       var label = Number(day.slice(5, 7)) + "月" + Number(day.slice(8)) + "日";
-      var date = element("time", "journal-dateline");
+      var date = movable(element("time", "journal-dateline"),"date");
       date.setAttribute("aria-label", day);
       date.dateTime = day;
       date.append(element("small", "journal-year", day.slice(0, 4) + " 年"),
         element("b", "journal-date-ink", day.slice(5, 7) + "." + day.slice(8)));
-      var dayMeta = element("div", "journal-day-meta");
+      var dayMeta = movable(element("div", "journal-day-meta"),"weather");
       var weekday = element("span", "journal-weekday", "星期" + "日一二三四五六"[new Date(day + "T12:00:00Z").getUTCDay()]);
       dayMeta.append(weekday);
       var weather = (handlers.weather || {})[day];
@@ -269,20 +268,16 @@
       dateBox.append(dateHeading, dayMeta);
       var pinned = handlers.stickerForDay?.(day);
       var pose = validLuobo(pinned) ? pinned : luoboForDay(day);
-      var character = element("button", "journal-character");
-      character.type = "button";
-      character.setAttribute("aria-label", "更换萝卜贴纸，当前是" + luoboPoses[pose]);
+      var character = movable(element("div", "journal-character"),"cat");
       character.dataset.luobo = pose;
       var cat = element("img");
-      cat.src = luoboSrc(pose); cat.alt = "";
-      character.append(cat,element("span","","换贴纸"));
-      character.disabled = !handlers.onSticker || day > handlers.today;
-      character.onclick = function () { if (!fold) handlers.onSticker(day,pose); };
+      cat.src = luoboSrc(pose); cat.alt = "萝卜 · "+luoboPoses[pose];
+      character.append(cat);
       title.append(dateBox, character);
       block.append(title);
 
       var noteText = typeof notes[day] === "string" ? notes[day].trim() : "";
-      var note = noteText ? element("p", "journal-note", noteText) : null;
+      var note = noteText ? movable(element("p", "journal-note", noteText),"note") : null;
       var photos = [];
       var checks = element("ul", "journal-checks");
       var memoGroup = element("div", "journal-memos");
@@ -290,21 +285,21 @@
       items.forEach(function (pair) {
         var item = pair[1];
         shownLabels.add(item.label);
-        if (item.blob) photos.push(photoButton(item, label));
+        if (item.blob) photos.push(movable(photoButton(item, label),"photo:"+pair[0]));
         if (item.isMemo) {
           var body = item.body && item.body !== item.label ? item.body : "";
           if (body || !item.blob) {
             var memo = element("article", "journal-memo");
             memo.append(element("h3", "", item.label));
             if (body) memo.append(element("p", "", body));
-            memoGroup.append(memo);
+            memoGroup.append(movable(memo,"memo:"+pair[0]));
           }
-        } else if (!item.blob) checks.append(element("li", "", item.label));
+        } else if (!item.blob) checks.append(movable(element("li", "", item.label),"check:"+pair[0]));
       });
-      (activities[day] || []).forEach(function (activity) {
+      (activities[day] || []).forEach(function (activity,i) {
         if (typeof activity !== "string" || !activity.trim() || shownLabels.has(activity.trim())) return;
         shownLabels.add(activity.trim());
-        checks.append(element("li", "", activity.trim()));
+        checks.append(movable(element("li", "", activity.trim()),"activity:"+i));
       });
 
       var photoCount = photos.length;
@@ -319,14 +314,6 @@
         var style = handlers.arrangementForDay && handlers.arrangementForDay(day);
         if (!arrangements.includes(style)) style = Number(day.slice(8)) % 2 ? "cascade" : "fan";
         arrangePhotos(boards, style);
-        if (photoCount >= 2 && handlers.onArrange && (!handlers.today || day <= handlers.today)) {
-          rearrange = function () {
-            var next = style === "cascade" ? "fan" : "cascade";
-            if (handlers.onArrange(day, next) === false) return;
-            style = next;
-            arrangePhotos(boards, style);
-          };
-        }
       }
       if (note) block.append(note);
       if (memoGroup.childElementCount) block.append(memoGroup);
@@ -376,7 +363,16 @@
           value => !fold && handlers.onMoveSticker(day,id,value),
           value => { if (!fold) handlers.onEditSticker(day,id,value); });
       });
-      return { node: block, rearrange: rearrange };
+      const leaf={node:block};
+      if (handlers.onLayout && day<=handlers.today) {
+        leaf.disposeLayout=bindJournalLayout(block,layer,handlers.layoutForDay?.(day),
+          positions=>handlers.onLayout(day,positions),()=>{
+            if (fold || current!==leaf) return false;
+            touch=null;
+            return true;
+          });
+      }
+      return leaf;
     }
 
     var current;
@@ -396,9 +392,7 @@
       count.setAttribute("aria-label", "第 " + (dates.length - index) + " 页，共 " + dates.length + " 页，" +
         (index === dates.length - 1 ? "往回翻一页" : "翻到更早的记录"));
       corner.hidden = index === 0;
-      addSticker.disabled = dates[index] > handlers.today;
-      arrange.hidden = !leaf.rearrange;
-      arrange.onclick = leaf.rearrange;
+      decorate.disabled = dates[index] > handlers.today;
     }
 
     function begin(next, clientY) {
@@ -494,7 +488,7 @@
       turn(index === dates.length - 1 ? index - 1 : index + 1, event.clientY);
     }
     content.addEventListener("click", function (event) {
-      if (event.target.closest("button, a, input, select, textarea") || event.defaultPrevented) return;
+      if (event.target.closest("button, a, input, select, textarea, .journal-character") || event.defaultPrevented) return;
       tapPaper(event);
     });
     count.addEventListener("click", tapPaper);
@@ -561,8 +555,7 @@
       if (viewer.open) viewer.close();
       if (current) discard(current);
       select.remove();
-      arrange.remove();
-      addSticker.remove();
+      decorate.remove();
       page.remove();
     };
   }
@@ -582,19 +575,38 @@ function luoboForDay(day) {
   const everyday=["tilt","drink","lounge","bowl","keys","sleep","peek","chin","walk","hide","duvet","meal","move","prep","yay"];
   return everyday[(n%everyday.length+everyday.length)%everyday.length];
 }
-function editLuoboSticker(day,pose,paper) {
+function editLuoboSticker(day,paper) {
   if(isFuture(day) || cloudMode && cloudState!=="ready") return;
+  const pose=paper.querySelector(".journal-character").dataset.luobo;
   const all=Object.keys(luoboPoses);
   const groups=[["萝卜的日常",all.slice(0,12)],["打卡搭子",all.slice(12,16)],["彩铅原版",all.slice(16)]];
   const tiles=groups.map(([name,ids])=>`<section><h3>${name}</h3><div class="luobo-grid">${ids.map(id=>
-    `<button type="button" data-pose="${id}" aria-pressed="${pose===id}"><img alt="" src="${luoboSrc(id)}"><span>${luoboPoses[id]}</span></button>`
+    `<button type="button" data-pose="${id}" aria-pressed="false"><img alt="" src="${luoboSrc(id)}"><span>${luoboPoses[id]}</span></button>`
   ).join("")}</div></section>`).join("");
-  const tools=paper ? "贴好后拖动摆放，轻点可调整大小、旋转或移除" :
-    '<span>'+formatMD(day)+' · 更换每日萝卜</span><button type="button" data-auto-pose>恢复每日轮换</button>';
-  const form=nutritionSheet(paper?"贴一只萝卜":"萝卜贴纸册",'<div class="luobo-toolbar">'+tools+'</div>'+tiles);
+  const board=paper.querySelector(".journal-collage");
+  const tools='<div class="luobo-toolbar"><div class="luobo-tabs"><button type="button" data-picker="add" aria-pressed="true">加贴纸</button>'+
+    '<button type="button" data-picker="replace" aria-pressed="false">换萝卜</button></div>'+
+    (db.days[day]?.journalLayout?.length ? '<button type="button" data-reset-layout>恢复排版</button>' :
+     paper.querySelectorAll(".journal-tile").length>=2 ? '<button type="button" data-rearrange>换个摆法</button>' : "")+'</div>';
+  const form=nutritionSheet("装扮手账",tools+'<p data-picker-hint>长按纸上的内容就能挪动，松手自动保存。</p>'+
+    '<button type="button" data-auto-pose hidden>恢复每日轮换</button>'+tiles);
   form.classList.add("luobo-picker");
+  let replace=false;
+  for(const b of form.querySelectorAll("[data-picker]")) b.onclick=()=>{
+    replace=b.dataset.picker==="replace";
+    for(const t of form.querySelectorAll("[data-picker]")) t.setAttribute("aria-pressed",String(t===b));
+    for(const t of form.querySelectorAll("[data-pose]")) t.setAttribute("aria-pressed",String(replace && t.dataset.pose===pose));
+    form.querySelector("[data-auto-pose]").hidden=!replace || !db.days[day]?.luoboSticker;
+    form.querySelector("[data-picker-hint]").textContent=replace?"选一只萝卜陪你过这一天。":"长按纸上的内容就能挪动，松手自动保存。";
+  };
+  form.querySelector("[data-rearrange]")?.addEventListener("click",()=>sheetSave(form,day,d=>{
+    d.journalArrangement=board.dataset.arrangement==="cascade"?"fan":"cascade";
+  }));
+  form.querySelector("[data-reset-layout]")?.addEventListener("click",()=>sheetSave(form,day,d=>{
+    delete d.journalLayout;
+  }));
   // Overlapping pieces can also be selected independently from the album.
-  const pasted=paper && placedLuobos(db.days[day]);
+  const pasted=placedLuobos(db.days[day]);
   if (pasted?.length) {
     const list=document.createElement("details");
     list.className="luobo-pasted";
@@ -617,7 +629,7 @@ function editLuoboSticker(day,pose,paper) {
     if(!choice) return;
     const id=choice.dataset.pose;
     if(id && !validLuobo(id)) return;
-    if (paper) {
+    if (!replace) {
       if (!id || !paper.isConnected) return;
       const field="luobo_"+crypto.randomUUID();
       const piece=newLuoboPiece(paper,id);
@@ -769,4 +781,179 @@ function adjustLuobo(day,id,piece) {
     if(validLuoboPiece(next)) sheetSave(form,day,d=>{d[id]=next;});
   };
   form.querySelector("[data-remove-piece]").onclick=()=>sheetSave(form,day,d=>{delete d[id];});
+}
+
+function validJournalLayout(layout) {
+  if(!Array.isArray(layout) || layout.length>512) return false;
+  const seen=new Set();
+  return layout.every(item=>{
+    if(!item || typeof item!=="object" || Array.isArray(item) || Object.keys(item).length!==3 ||
+       typeof item.id!=="string" || !/^(date|weather|cat|note|(?:photo|memo|check|activity):[A-Za-z0-9_-]{1,110})$/.test(item.id) ||
+       seen.has(item.id) || ![item.x,item.y].every(n=>Number.isInteger(n) && n>=0 && n<=1000)) return false;
+    seen.add(item.id);
+    return true;
+  });
+}
+function saveJournalLayout(day,layout) {
+  if(isFuture(day) || cloudMode && cloudState!=="ready" || !validJournalLayout(layout)) return false;
+  const previous=db.days[day];
+  db.days[day]={...previous,journalLayout:layout};
+  save();
+  if(!cloudMode && saveError) {
+    if(previous) db.days[day]=previous; else delete db.days[day];
+    alert("这次移动没有保存，请检查设备空间。");
+    return false;
+  }
+  return true;
+}
+
+// The template continues to supply the size and flow of each item. Only moved
+// items have coordinates, measured within the space they can travel on paper.
+function bindJournalLayout(paper,layer,initial,commit,activate) {
+  const pieces=Array.from(paper.querySelectorAll("[data-move-id]"));
+  let saved=validJournalLayout(initial)?initial:[];
+  let drag=null, frame=0, suppress=false;
+  function bounds(el) {
+    el.style.translate="";
+    const box=el.getBoundingClientRect(), area=layer.getBoundingClientRect();
+    return {dx:box.left-area.left,dy:box.top-area.top,
+      width:Math.max(0,area.width-box.width),height:Math.max(0,area.height-box.height)};
+  }
+  function draw(el,b,pos) {
+    el.style.translate=(b.width*pos.x/1000-b.dx)+"px "+(b.height*pos.y/1000-b.dy)+"px";
+  }
+  function restore() {
+    if(!paper.isConnected || drag?.active) return;
+    for(const el of pieces) {
+      const pos=saved.find(p=>p.id===el.dataset.moveId);
+      el.classList.toggle("placed",!!pos);
+      if(pos) draw(el,bounds(el),pos);
+      else el.style.translate="";
+    }
+  }
+  function storePosition(pos) {
+    const next=saved.filter(item=>item.id!==pos.id).concat(pos);
+    if(commit(next)) saved=next;
+  }
+  // Keep a smaller piece grabbable when a wide note lands on top of it.
+  // Partial overlap is part of the collage. Only nudge near-total covers.
+  function settlePosition(d) {
+    const pos=position(d),area=layer.getBoundingClientRect();
+    const others=pieces.filter(el=>el!==d.el).map(el=>el.getBoundingClientRect());
+    const x=area.left+d.b.width*pos.x/1000, y=area.top+d.b.height*pos.y/1000;
+    const {width,height}=d.el.getBoundingClientRect();
+    for(let step=0;step<=10;step++) {
+      const left=x+(area.left+d.originX-x)*step/10;
+      const top=y+(area.top+d.originY-y)*step/10;
+      const covered=others.some(r=>{
+        const w=Math.max(0,Math.min(r.right,left+width)-Math.max(r.left,left));
+        const h=Math.max(0,Math.min(r.bottom,top+height)-Math.max(r.top,top));
+        return w*h>r.width*r.height*.55;
+      });
+      if(!covered) return {id:pos.id,x:luoboCoordinate((left-area.left)*1000/Math.max(1,d.b.width)),
+        y:luoboCoordinate((top-area.top)*1000/Math.max(1,d.b.height))};
+    }
+    return pos;
+  }
+  function position(d) {
+    const area=layer.getBoundingClientRect();
+    return {id:d.el.dataset.moveId,
+      x:luoboCoordinate(1000*(d.x-area.left-d.grabX)/Math.max(1,d.b.width)),
+      y:luoboCoordinate(1000*(d.y-area.top-d.grabY)/Math.max(1,d.b.height))};
+  }
+  function track() {
+    frame=0;
+    if(!drag?.active || !paper.isConnected) return;
+    const area=layer.getBoundingClientRect(), bottom=innerHeight-84;
+    const dy=drag.y>bottom-36 && area.bottom>bottom ? 6 : drag.y<64 && area.top<0 ? -6 : 0;
+    if(dy) window.scrollBy(0,dy);
+    draw(drag.el,drag.b,position(drag));
+    if(dy) frame=requestAnimationFrame(track);
+  }
+  function start(e,p,id) {
+    suppress=false;
+    const el=e.target.closest("[data-move-id]");
+    if(!el || drag || paper.inert) return;
+    const d=drag={el,id,x:p.clientX,y:p.clientY};
+    d.timer=setTimeout(()=>{
+      if(d!==drag || !paper.isConnected || !activate()) { stop(false);return; }
+      const box=el.getBoundingClientRect(),area=layer.getBoundingClientRect();
+      d.active=true;
+      d.originX=box.left-area.left;d.originY=box.top-area.top;
+      d.grabX=d.x-box.left;d.grabY=d.y-box.top;
+      d.b=bounds(el);
+      draw(el,d.b,position(d));
+      el.classList.add("lifting");
+      suppress=true;
+    },350);
+  }
+  function move(e,p) {
+    if(!drag) return;
+    if(!drag.active) {
+      // A normal swipe should scroll or turn the page without waiting.
+      if(Math.hypot(p.clientX-drag.x,p.clientY-drag.y)>8) stop(false);
+      return;
+    }
+    if(e.cancelable) e.preventDefault();
+    e.stopPropagation();
+    drag.moved=true;
+    drag.x=p.clientX;drag.y=p.clientY;
+    if(!frame) frame=requestAnimationFrame(track);
+  }
+  function stop(save,e,p) {
+    if(!drag) return;
+    const d=drag;drag=null;
+    clearTimeout(d.timer);
+    cancelAnimationFrame(frame);frame=0;
+    if(!d.active) return;
+    if(e?.cancelable) e.preventDefault();
+    e?.stopPropagation();
+    d.el.classList.remove("lifting");
+    if(save && d.moved && paper.isConnected) {
+      if(p) {d.x=p.clientX;d.y=p.clientY;}
+      storePosition(settlePosition(d));
+    }
+    restore();
+  }
+  // On iOS the first touchmove must stay cancelable after a long press.
+  // Setting touch-action:none on the whole page would block ordinary scrolling.
+  paper.addEventListener("touchstart",e=>{
+    if(e.touches.length!==1) {stop(false);return;}
+    start(e,e.touches[0],"touch");
+  },{passive:true});
+  paper.addEventListener("touchmove",e=>{
+    if(e.touches.length!==1) return stop(false);
+    if(drag?.id==="touch") move(e,e.touches[0]);
+  },{passive:false});
+  paper.addEventListener("touchend",e=>{if(drag?.id==="touch") stop(true,e,e.changedTouches[0]);},{passive:false});
+  paper.addEventListener("touchcancel",()=>stop(false));
+  paper.addEventListener("pointerdown",e=>{
+    if(e.pointerType==="touch" || !e.isPrimary || e.button!==0) return;
+    start(e,e,e.pointerId);
+    if(drag?.id===e.pointerId) e.target.setPointerCapture(e.pointerId);
+  });
+  paper.addEventListener("pointermove",e=>{if(drag?.id===e.pointerId) move(e,e);});
+  for(const type of ["pointerup","lostpointercapture","pointercancel"]) paper.addEventListener(type,e=>{
+    if(drag?.id===e.pointerId) stop(type==="pointerup",e,e);
+  });
+  paper.addEventListener("contextmenu",e=>{if(e.target.closest("[data-move-id]")) e.preventDefault();});
+  paper.addEventListener("click",e=>{
+    if(suppress && e.detail) {e.preventDefault();e.stopImmediatePropagation();suppress=false;}
+  },true);
+  const observer=new ResizeObserver(restore);
+  observer.observe(paper);
+  for(const el of pieces) {
+    observer.observe(el);
+    for(const img of el.querySelectorAll("img")) img.draggable=false;
+    if(!el.matches("button") && !el.querySelector("a,button")) el.tabIndex=0;
+    el.addEventListener("keydown",e=>{
+      const step={ArrowUp:[0,-12],ArrowDown:[0,12],ArrowLeft:[-12,0],ArrowRight:[12,0]}[e.key];
+      if(!step || drag || !activate()) return;
+      e.preventDefault();
+      const r=el.getBoundingClientRect(),b=bounds(el);
+      storePosition(position({el,b,x:r.left+step[0],y:r.top+step[1],grabX:0,grabY:0}));
+      restore();
+    });
+  }
+  return ()=>{stop(false);observer.disconnect();};
 }

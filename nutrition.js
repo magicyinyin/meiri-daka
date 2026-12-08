@@ -133,7 +133,7 @@ function dinnerIdeas(rows,plan,actions=[]) {
   const names=rows.map(row=>row.name).join(" ");
   const {size,left}=plan;
   const greens=/蔬菜|沙拉|青菜|西兰花|白菜|菠菜|菜心|番茄/.test(names);
-  const veg=has("color") ? ["彩椒","西兰花","胡萝卜"] : has("leaf") ? ["菠菜","香菇"] :
+  const veg=has("color") ? ["彩椒",has("leaf")?"菠菜":"西兰花","胡萝卜"] : has("leaf") ? ["菠菜","香菇"] :
     has("greens") || has("pair") ? ["青菜","西兰花"] : greens ? ["青菜","香菇"] : ["西兰花","彩椒"];
   const vegGrams=[200,250,300][size];
   const vegetables=veg.map((name,i)=>[name,i===0?vegGrams-(veg.length-1)*80:80]);
@@ -145,16 +145,16 @@ function dinnerIdeas(rows,plan,actions=[]) {
   ];
   if(has("fish")) options.unshift(["鲈鱼","清蒸鲈鱼",[110,130,160],/鱼/]);
   const staple=has("grain") || has("pair") ? "杂粮饭" : "米饭";
-  const notes={water:"饮品可以配白水或无糖茶",pair:"主食和蔬菜、蛋白质一起吃",walk:"饭后按自己的节奏走一走",sauce:"酱汁单放",light:"用姜葱提味，少放盐",fruit:"想吃水果时选鲜果",egg:"明早可搭配鸡蛋或奶"};
-  const tip=actions.map(id=>notes[id]).filter(Boolean).join("，");
+  const tip=has("light")?"蒸煮时加两片姜和一点葱花提味":has("sauce")?"把酱汁装在小碟里，吃的时候蘸一点":has("water")?"饮品可以配白水或无糖茶":"";
   return options.map(([protein,main,portions,repeated])=>{
     if(has("steam")) main=main.replace(/^(清炒|香煎|煎)/,"清蒸");
-    const preferred=has("beans") && protein==="北豆腐" || has("fish") && ["鲈鱼","北豆腐"].includes(protein) ||
-      has("lean") && ["虾仁","瘦牛肉","鲈鱼"].includes(protein);
+    const preference=(has("beans") && protein==="北豆腐"?200:0)+
+      (has("fish") && ["鲈鱼","北豆腐"].includes(protein)?200:0)+
+      (has("lean") && ["虾仁","瘦牛肉","鲈鱼"].includes(protein)?120:0);
     const portionsList=[[protein,portions[size]],...vegetables,[staple,[100,140,180][size]],["烹调油",5]];
     const name=portionsList.map(([food,g])=>food+g+"克").join("、");
     const total=foodGuide.sum(portionsList.map(([food,amount])=>({food:foodGuide.foods.get(food),amount}))).kcal;
-    const score=(repeated.test(names)?300:0) + Math.abs(total-(left>0?Math.min(650,left):480)) - (preferred?200:0);
+    const score=(repeated.test(names)?300:0) + Math.abs(total-(left>0?Math.min(650,left):480)) - preference;
     return {main,staple,portionsList,name,tip,total,score};
   }).sort((a,b)=>left>0 && (a.total>left)!==(b.total>left) ? (a.total>left?1:-1) : a.score-b.score);
 }
@@ -604,11 +604,6 @@ function startNutrition() {
       toggle.textContent=(active?"✓":"＋")+"白水 250 mL";
       toggle.closest(".focus-card").querySelector("[data-act=focus-toggle]").textContent=active?"一起打卡":"只打卡";
       return;
-    }
-    const habit=event.target.closest("[data-habit]");
-    if(habit && !isFuture(selected) && (!cloudMode || cloudState==="ready") && dietFor(selected)?.actions.includes(habit.dataset.habit)) {
-      const data=ensure(selected), field="habit_"+habit.dataset.habit;
-      data[field]=!data[field]; save(); renderBook(true); return;
     }
     const b=event.target.closest("[data-food]");
     if(!b || (b.dataset.food!=="goal" && isFuture(selected)) || cloudMode && cloudState!=="ready") return;

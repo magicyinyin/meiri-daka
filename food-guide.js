@@ -310,19 +310,34 @@ function editWater(day) {
   };
 }
 
-function foodHint(items,kind,day) {
+function foodHint(items,kind,day,field,dish="") {
+  const has=id=>dietFor(day)?.actions.includes(id);
   const names=items.map(t=>t.food.name);
-  if(names.includes("奶茶") || names.includes("可乐") || names.includes("橙汁")) return "饮料也算饮用量，糖和奶的热量按实际配方核对。";
+  if(names.some(name=>["奶茶","可乐","橙汁"].includes(name))) return has("water")?"下次也可以试试无糖茶，今天这杯按实际喝的量记。":"饮料也算饮用量，糖和奶的热量按实际配方核对。";
   if(items.some(t=>t.alias==="咖啡")) return "咖啡暂按黑咖啡估算，加了奶可以改成拿铁。";
   if(items.some(t=>t.food.drink)) return "饮料按实际喝下的量记，核对一下杯量。";
-  const actions=dietFor(day)?.actions||[];
-  if(kind==="早餐" && items.length && actions.includes("egg") && !names.some(s=>/蛋|奶|豆/.test(s))) return "你选了早餐加蛋或奶，今天想搭配哪一种？";
-  if(kind==="午餐" || kind==="晚餐") {
-    if(items.length && actions.some(x=>["greens","color","pair","leaf"].includes(x)) && !names.some(s=>/蔬|青菜|菠菜|生菜|西兰花|番茄|椒|沙拉/.test(s))) return "想让这餐多点颜色？可以配一份喜欢的蔬菜。";
-    if(actions.includes("sauce")) return "试试把酱汁放在一旁，按自己的口味蘸取。";
-    return "吃完歇一会儿，按自己的节奏走一走。";
+  // Include earlier items in this meal, but exclude the row currently being edited.
+  const earlier=intakes(day).filter(row=>row.kind===kind && row.field!==field);
+  const foods=[...earlier.map(r=>r.name),...names,dish].join(" ");
+  if(kind==="早餐" && has("egg") && !/蛋|奶|豆浆/.test(foods)) return "早餐可以配个水煮蛋，或来杯牛奶。";
+  if(kind==="加餐" && has("fruit") && !/水果|苹果|梨|橙|桃|莓|蕉|葡萄|瓜/.test(foods)) return "想吃点水果的话，可以选一个苹果或一小碗草莓。";
+  if(kind==="午餐" || kind==="晚餐" || kind==="第一餐" || kind==="第二餐") {
+    const protein=/蛋|肉|鱼|虾|鸡|牛|豆腐|豆干|毛豆/.test(foods);
+    if(!protein && has("beans")) return "可以加一份小葱拌豆腐。";
+    if(!protein && has("fish")) return "这餐可以配清蒸鲈鱼或家常豆腐。";
+    if(!protein && (has("lean")||has("pair"))) return "配些白灼虾或鸡肉，和主食一起吃。";
+    if(!/蔬|菜|菠菜|西兰花|番茄|椒|沙拉|瓜|萝卜/.test(foods)) {
+      if(has("leaf")) return "配一碟清炒菠菜怎么样？";
+      if(has("color")) return "加点彩椒和西兰花，给这餐添些颜色。";
+      if(has("greens")||has("pair")) return "可以配一碟香菇青菜。";
+    }
+    if(has("grain") && !/饭|米|面|麦|薯|杂粮|馒头/.test(foods)) return "主食可以试试杂粮饭。";
+    if(has("steam") && /炸|煎/.test(foods)) return "下次也可以试试清蒸或白灼。";
+    if(has("sauce")) return "酱汁可以单独放，按口味蘸取。";
+    if(has("light")) return "可以用姜葱提味。";
+    if(has("walk") && !get(day)[kind==="晚餐" || kind==="第二餐" ? "dinnerWalk":"lunchWalk"]) return "饭后有空，出门散个步吧。";
   }
-  return "慢慢吃，留意饱腹感。口渴时可以喝几口水。";
+  return has("water")?"口渴时可以配杯白水或无糖茶。":"";
 }
 
 // Updates are previews until the intake form is submitted. An explicit calorie
@@ -368,7 +383,7 @@ function attachFoodGuide(form, day, row, regular, locked, linked, targetField, u
       b.setAttribute("aria-pressed",matched);
     }
     form.querySelector("[data-tip]").textContent=manual && !regular && drinks.length && f.kcal.value!=="" ?
-      "保留了手填的整餐热量，请确认已算上饮品。" : foodHint(result.items,f.kind.value,day);
+      "保留了手填的整餐热量，请确认已算上饮品。" : foodHint(result.items,f.kind.value,day,waterField,f.dish.value);
   }
   waterButton.onclick=()=>{
     if(waterBox.hidden && result.items.some(t=>t.food.name==="白水")) {ml.focus();return;}

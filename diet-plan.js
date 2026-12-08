@@ -29,14 +29,6 @@ function dietFor(day) {
   return start ? db.days[start].dietPlan : null;
 }
 function dietMode(day) { return dietFor(day)?.mode || "window"; }
-function dailyPreferences(day,plan) {
-  if(!plan?.actions.length) return "";
-  const data=get(day);
-  const done=id=>id==="walk" ? !!(data.lunchWalk && data.dinnerWalk) : !!data["habit_"+id];
-  return '<details class="food-habits"><summary>饮食小目标　'+plan.actions.filter(done).length+' / '+plan.actions.length+'</summary>'+
-    plan.actions.map(id=>id==="walk" ? '<p>餐后走一走 · 已完成 '+(+!!data.lunchWalk + +!!data.dinnerWalk)+' / 2，随饭后活动记录</p>' :
-      '<button type="button" data-habit="'+id+'" aria-pressed="'+done(id)+'">'+esc(dietActions[id])+'</button>').join("")+'</details>';
-}
 function renderDietSetup() {
   const current=dietFor(todayKey());
   const chosen=new Set(current?.actions || []);
@@ -55,7 +47,7 @@ function renderDietSetup() {
     '<p>资料只用于本次计算，不会自动写入体重记录。</p></div>'+
     '<button class="diet-continue">下一步，选饮食目标</button><button type="button" data-skip>跳过资料，使用规律三餐</button>'+
     (!cloudMode?'<a href="'+BOOK_ACCOUNT_URL+'/">已有账号？登录同步手账</a>':'')+'</div>'+
-    '<div class="diet-page" hidden><div class="diet-choices">'+groups+'</div><p>用于记录饮食习惯，不能代替个体化医疗建议。</p>'+
+    '<div class="diet-page" hidden><div class="diet-choices">'+groups+'</div><p>选好的偏好会用来搭配餐食，随时可以在「我的」里改。</p>'+
     '<button class="diet-continue" type="button" data-next>下一步，选记录方式</button></div>'+
     '<div class="diet-page" hidden><p class="diet-fit"></p><button type="button" data-fill>填写身体资料，查看其他方式 ›</button>'+modes+
     '<p data-caution>孕哺期、有进食障碍史或使用降糖药时，请先咨询专业人员再考虑限时进食。</p></div>'+

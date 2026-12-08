@@ -345,25 +345,14 @@ button.journal-weather { min-height: 34px; padding: 2px; border: 0; border-botto
   color: #ad5d76; font: 400 1.1rem/1 var(--diary-hand);
 }
 .journal-collage[data-arrangement=fan] .journal-pencil-trail { right: 22%; top: 1%; width: 19%; height: 10%; transform: rotate(24deg); }
-.scrapbook .book-switch button.journal-arrange, .journal-head .journal-arrange {
-  align-self: center; margin-inline-start: auto; min-height: 44px; padding: 7px 2px 6px 9px;
-  border: 0; border-radius: 0; background: transparent; color: #775362;
-  font: 400 .96rem/1.4 var(--diary-hand); transform: none; text-underline-offset: 4px;
-  text-decoration: underline dashed #bb8c9b; cursor: pointer;
-}
-.journal-arrange[hidden] { display: none; }
-
 /* The mascot moves with its leaf and keeps the original collage slot. */
-button.journal-character {
-  padding:0; border:0; color:var(--accent); background:none; position:relative; cursor:pointer; min-height:44px;
+.journal-character {
+  padding:0; border:0; color:var(--accent); background:none; position:relative; min-height:44px;
   display:flex; flex-direction:column; align-items:center; justify-content:center; z-index:2;
 }
 .journal-character img {display:block;width:100%;height:auto;max-height:146px;object-fit:contain}
-.journal-character span {font:400 .875rem/1.55 var(--diary-hand); border-bottom:1px dashed currentColor; opacity:.87}
 .journal-unwritten .journal-character img {max-height:189px}
 .journal-collage .journal-character img {max-height:108px}
-.journal-character:disabled span {display:none}
-.journal-character:focus-visible {outline:2px solid var(--accent);outline-offset:2px}
 .food-sheet .luobo-picker h3 {color:#72495b;font-size:1.1rem;margin:9px 0 5px}
 .luobo-toolbar {display:flex;align-items:center;justify-content:space-between;gap:4px;font-size:.88rem;color:#755165}
 .luobo-picker .luobo-toolbar button {font-size:.875rem;color:var(--accent-ink);text-decoration:underline;text-underline-offset:3px}
@@ -378,12 +367,6 @@ button.journal-character {
 .scrapbook .book-switch button.journal-add-sticker {
   align-self:center; margin-left:auto; background:none; border:0; color:var(--accent-ink);
   padding:4px 2px; white-space:nowrap; transform:none; cursor:pointer;
-}
-.scrapbook .book-switch .journal-arrange:not([hidden]) + .journal-add-sticker {margin-left:6px}
-.scrapbook .book-switch:has(.journal-arrange:not([hidden])) button[data-mode] {padding-inline:clamp(6px,2.4vw,13px)}
-@media(max-width:370px) {
-  .scrapbook .book-switch:has(.journal-arrange:not([hidden])) {gap:2px}
-  .scrapbook .book-switch:has(.journal-arrange:not([hidden])) button {font-size:.9rem;padding-inline:4px}
 }
 .luobo-layer {position:absolute;inset:9px 12px 18px 15px;pointer-events:none;z-index:3}
 .luobo-piece {
@@ -405,3 +388,24 @@ button.journal-character {
 .luobo-actions .food-confirm {border-radius:14px}
 
 .luobo-pasted summary {padding:10px 0;color:var(--accent-ink);cursor:pointer}
+
+/* The page stays in its original grid until an item is deliberately lifted. */
+.journal-day { isolation:isolate; }
+.journal-day .journal-collage { isolation:auto; }
+.journal-day [data-move-id] {
+  position:relative; -webkit-user-select:none; user-select:none; -webkit-touch-callout:none;
+  -webkit-tap-highlight-color:transparent;
+}
+.journal-day [data-move-id] img { -webkit-user-drag:none; }
+.journal-day .journal-day-meta, .journal-checks li { width:fit-content; max-width:100%; }
+.journal-pocket .journal-checks { transform:none; }
+.journal-day [data-move-id].placed { z-index:3; }
+.journal-day [data-move-id].lifting {
+  z-index:6; cursor:grabbing; filter:drop-shadow(0 5px 4px #60413340);
+  outline:2px dashed var(--accent); outline-offset:3px; border-radius:6px;
+}
+.journal-day [data-move-id]:focus-visible {outline:2px dashed var(--accent);outline-offset:3px}
+.luobo-tabs { display:flex; padding:3px; background:#f7eee6; border-radius:14px; }
+.luobo-picker .luobo-tabs button {text-decoration:none; min-height:38px; padding:6px 12px; border-radius:11px; color:var(--muted)}
+.luobo-picker .luobo-tabs button[aria-pressed=true] {background:#fffdfa; color:var(--accent-ink); box-shadow:0 1px 4px #74555122}
+.luobo-picker [data-auto-pose] {color:var(--accent-ink);font-size:.9rem}

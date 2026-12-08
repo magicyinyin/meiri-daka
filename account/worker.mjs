@@ -51,6 +51,17 @@ function validExtra(item) {
 }
 const luoboIds = new Set(["bowl","tilt","sleep","lounge","drink","keys","birthday","peek","chin","duvet","hide","walk","meal","move","prep","yay","sketch-bowl","sketch-tilt","sketch-sleep","sketch-lounge"]);
 const dietActions = new Set(["water","pair","walk","color","fish","grain","egg","beans","lean","steam","sauce","light","greens","fruit","leaf"]);
+function validJournalLayout(layout) {
+  if(!Array.isArray(layout) || layout.length>512) return false;
+  const seen=new Set();
+  return layout.every(item=>{
+    if(!item || typeof item!=="object" || Array.isArray(item) || Object.keys(item).length!==3 ||
+       typeof item.id!=="string" || !/^(date|weather|cat|note|(?:photo|memo|check|activity):[A-Za-z0-9_-]{1,110})$/.test(item.id) ||
+       seen.has(item.id) || ![item.x,item.y].every(n=>Number.isInteger(n) && n>=0 && n<=1000)) return false;
+    seen.add(item.id);
+    return true;
+  });
+}
 function validFieldChange(change) {
   if (!allowedKeys(change, ["day","field","value"]) || !validDay(change.day)) return false;
   const { field, value } = change;
@@ -88,6 +99,8 @@ function validFieldChange(change) {
   }
   if (field === "luoboSticker") return value === null || luoboIds.has(value) &&
     change.day <= new Date(Date.now()+8*3600000).toISOString().slice(0,10);
+  if (field === "journalLayout") return value===null || change.day <= new Date(Date.now()+8*3600000).toISOString().slice(0,10) &&
+    validJournalLayout(value);
   if (field === "journalArrangement") return value === null || value === "cascade" || value === "fan";
   if (field === "weatherStamp") return value === null || (typeof value === "string" && /^[晴大部朗多云阴雾毛雨雪阵雷]+ · -?\d{1,2}°C$/.test(value) && value.length < 25);
   if (typeof field === "string" && field.startsWith("label_")) {

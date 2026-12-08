@@ -146,28 +146,15 @@ async function bookDrawDays(container, stamp) {
     today:todayKey(), initialDay:journalReadingDay, notes:notes, memos:memos, weather:weather, recordDays:recordDays,
     dateBar:app.querySelector("[data-diary-dates]"),
     arrangeBar:app.querySelector(".book-switch"),
-    stickerDays:Object.keys(db.days).filter(day=>!isFuture(day) && (validLuobo(db.days[day].luoboSticker) || placedLuobos(db.days[day]).length)),
+    stickerDays:Object.keys(db.days).filter(day=>!isFuture(day) && (validLuobo(db.days[day].luoboSticker) || db.days[day].journalLayout?.length || placedLuobos(db.days[day]).length)),
     stickerForDay:function (day) { return db.days[day]?.luoboSticker; },
-    onSticker:editLuoboSticker,
+    layoutForDay:day=>db.days[day]?.journalLayout,
+    onLayout:saveJournalLayout,
     stickersForDay:day=>placedLuobos(db.days[day]),
-    onAddSticker:(day,paper)=>editLuoboSticker(day,null,paper),
+    onDecorate:editLuoboSticker,
     onMoveSticker:moveLuobo,
     onEditSticker:adjustLuobo,
     arrangementForDay:function (day) { return (db.days[day] || {}).journalArrangement; },
-    onArrange:function (day, style) {
-      if (isFuture(day) || cloudMode && cloudState !== "ready") return false;
-      var record = db.days[day] || (db.days[day] = {});
-      var previous = record.journalArrangement;
-      record.journalArrangement = style;
-      save();
-      if (!cloudMode && saveError) {
-        if (previous === undefined) delete record.journalArrangement;
-        else record.journalArrangement = previous;
-        alert("没能保存这个摆法。请检查浏览器的可用存储空间后再试。");
-        return false;
-      }
-      return true;
-    },
     onDay:function (day) { journalReadingDay = day; },
     orderForDay:function (day) { return agendaFields(day).concat(extrasOf(get(day)).map(function (item) { return "extra_" + item.id; })); },
     onWeather:function () {
@@ -201,7 +188,7 @@ function renderBook(keepScroll) {
   var weekOpen = keepScroll && app.querySelector("[data-week][open]");
   var details = keepScroll && app.querySelector("[data-focus-details][open]");
   var openOther = keepScroll && app.querySelector(".diet-other[open]");
-  var openHabits = keepScroll && app.querySelector(".food-habits[open]");
+
   var detailId = details && details.closest(".focus-card").dataset.focus;
   var stamp = ++bookRenderVersion;
   if (bookDispose) { bookDispose(); bookDispose = null; }
@@ -211,7 +198,7 @@ function renderBook(keepScroll) {
     app.innerHTML = '<header class="top">' + header(weekOpen) + '</header><main class="col">' + nutritionPanel(selected) + main(detailId) +
       bookDayNote() + memoComposer(selected) + '<p class="book-notice" data-book-status role="status"></p></main>' + bookNav();
     if (openOther && app.querySelector(".diet-other")) app.querySelector(".diet-other").open=true;
-    if (openHabits && app.querySelector(".food-habits")) app.querySelector(".food-habits").open=true;
+
     loadDayPhotos();
   } else if (bookTab === "weight") { app.innerHTML = weightPage() + bookNav(); bookCloudStatus(); }
   else if (bookTab === "trends") { app.innerHTML = weekPage() + bookNav(); }

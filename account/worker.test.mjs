@@ -359,3 +359,23 @@ test("separate breakfast photos and items survive independent edits without expo
   assert.ok(updated.days[day].breakfastDone);
   assert.ok(updated.photos[day+"/breakfastDone"] && updated.photos[day+"/"+second]);
 });
+
+test("daily layout validates anchors and resets independently from photos and preferences",async()=>{
+  const {call}=session();
+  const set=(field,value,date=day)=>call("a","/api/book","PATCH",changes(date,field,value));
+  const item={id:"photo:breakfast",x:224,y:863};
+  const positions=[item,{id:"note",x:35,y:700},{id:"cat",x:400,y:1000}];
+  const name="journalLayout";
+  assert.equal((await set("habit_fish",true)).status,200);
+  assert.equal((await set(name,positions)).status,200);
+  assert.deepEqual((await read(call("a","/api/book"))).days[day][name],positions);
+  assert.equal((await read(call("b","/api/book"))).days[day],undefined);
+  for(const invalid of [[item,item],[{...item,y:1001}],[{...item,x:-1}],[{...item,id:"html:script"}],[{...item,url:"x"}],{}]) {
+    assert.equal((await set(name,invalid)).status,400);
+  }
+  assert.equal((await set(name,positions,"2099-01-01")).status,400);
+  assert.equal((await set(name,null)).status,200);
+  const remaining=(await read(call("a","/api/book"))).days[day];
+  assert.equal(remaining[name],undefined);
+  assert.equal(remaining.habit_fish,true);
+});

@@ -92,3 +92,18 @@ test("multiple breakfast foods count as a single meal even if the first record w
   ctx.removeIntake(data,"eat_abcdefgh");
   assert.equal(breakfast(),"");
 });
+
+test("layout anchors contain only stable item IDs and bounded coordinates",()=>{
+  const item={id:"photo:eat_55f43678",x:0,y:1000};
+  assert.equal(ctx.validJournalLayout([item,{id:"note",x:300,y:320}]),true);
+  for(const bad of [null,{},[item,item],[{...item,id:"__proto__"}],[{...item,id:"check:<img>"}],
+    [{...item,x:-1}],[{...item,y:1001}],[{...item,y:2.3}],[{...item,name:"other"}]]) {
+    assert.equal(ctx.validJournalLayout(bad),false);
+  }
+});
+test("today shows statuses without thumbnails or a preferences checklist",()=>{
+  assert.doesNotMatch(html,/path-photo|dailyPreferences|food-habits/);
+  assert.doesNotMatch(src("diet-plan.js"),/data-habit|饮食小目标/);
+  assert.doesNotMatch(src("nutrition.js"),/data-habit/);
+  assert.match(src("journal.js"),/journal-add-sticker", "装扮"/);
+});
