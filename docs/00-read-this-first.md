@@ -28,7 +28,9 @@
 
 基础食物参考 [USDA FoodData Central 的 SR Legacy 数据](https://fdc.nal.usda.gov/download-datasets/)，复合餐食和家用份量为粗估。饮料用毫升近似换算，照片无法测出克重、油糖和酱料用量。以实物和包装标示为准。
 
-记餐时咖啡、茶和奶等会按容量预填饮用量，确认后只计一次。可改杯量或清空饮用量。单独喝水可以点「＋250 mL」，也可以点「今日饮用量」自填容量、撤销和设置个人目标。默认只记录，2 L 是自选项。提示只在页面里出现，饮用量不占用当天安排。可参考 [饮水和补充水分](https://www.nhs.uk/live-well/eat-well/food-guidelines-and-food-labels/water-drinks-nutrition/) 与 [中国居民膳食指南核心推荐](https://wjw.fj.gov.cn/ztzl/jkjy/jkzgxd/202206/t20220615_5930367.htm)。
+三餐卡片里，选「＋白水 250 mL」再拍照、手动记餐或点「一起打卡」，这杯水会和该餐一起保存。只打卡时一起记的白水会随撤销打卡一起撤销。已有饮食明细时，「仅撤销打卡」会保留饮食和饮用量。
+
+记餐时点选美式、拿铁、茶或牛奶，或直接写进餐食名称。饮品按容量预填，另喝的白水可以单独改量。确认前可查看本次和当天合计，打卡后也能从这餐补记或修改。单独喝水可以点「餐外＋250 mL」，也可以点「饮用量」自填容量、撤销和设置个人目标。默认只记录，2 L 是自选项。提示只在页面里出现，饮用量不占用当天安排。可参考 [饮水和补充水分](https://www.nhs.uk/live-well/eat-well/food-guidelines-and-food-labels/water-drinks-nutrition/) 与 [中国居民膳食指南核心推荐](https://wjw.fj.gov.cn/ztzl/jkjy/jkzgxd/202206/t20220615_5930367.htm)。
 
 ## 我的计划和手账
 

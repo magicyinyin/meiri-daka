@@ -221,7 +221,9 @@ const foodGuide = (() => {
   return {parse,sum,foods,portion};
 })();
 
-// A beverage belongs to its food record. Only separately logged water has an ID.
+// Drinks in the food description use intake.ml. A separate glass of water
+// uses the same suffix as its meal so a retake or edit replaces that glass.
+// A standalone glass keeps its independent UUID and never starts the clock.
 const waterPattern=/^water_[A-Za-z0-9_-]{8,64}$/;
 function fluidState(day) {
   const since=Object.keys(db.days).filter(k=>k<=day && Number.isInteger(db.days[k].waterGoal)).sort().pop();
@@ -234,12 +236,36 @@ function fluidState(day) {
 function fluidText(total,goal) {
   return total+(goal?" / "+goal:"")+" mL";
 }
+function mealWaterKey(field) {
+  return "water_"+field.slice(4);
+}
+function mealFluid(data,field) {
+  return (data[field]?.ml || 0)+(data[mealWaterKey(field)] || 0);
+}
+function mealWaterDraft(day,meal) {
+  const chosen=app.querySelector('.focus-card [data-with-water][aria-pressed="true"]');
+  return chosen && chosen.dataset.field===meal && day===selected ? 250 : 0;
+}
 function fluidPanel(day) {
   const {total,goal}=fluidState(day);
-  const tip=goal && total>=goal?"今天已达到自定目标，按需饮水就好。":!goal?"按需少量多次，点这里设置目标。":
-    homeSessions(day).some(s=>s.key===day)?"运动后，按出汗情况补充水分。":"想起来就喝几口，白水优先。";
-  return '<div class="fluid-panel"><button data-food="water"><b>今日饮用量 · '+fluidText(total,goal)+'</b><small>'+tip+'</small></button>'+
-    '<button data-food="cup" aria-label="记一杯白水 250 毫升">＋250 mL</button></div>';
+  return '<div class="fluid-panel"><button data-food="water" aria-label="今日饮用量 '+fluidText(total,goal)+'，查看明细和目标">'+
+    '<svg aria-hidden="true" viewBox="0 0 20 24" width="16" height="20"><path d="M10 2C8 6 2 11 2 15a8 8 0 0 0 16 0c0-4-6-9-8-13Z" fill="#bce3f3" stroke="#46788d" stroke-width="1.5"/><path d="M6 15q0 3 3 4" stroke="white" stroke-linecap="round" stroke-width="2" fill="none"/></svg>'+
+    '饮用量 '+fluidText(total,goal)+' ›</button><button data-food="cup" aria-label="另记一杯白水 250 毫升">餐外＋250 mL</button></div>';
+}
+function mealDrinkLine(meal,data) {
+  const total=mealFluid(data,"eat_"+meal);
+  const quick=!data[meal] && !total && !data["eat_"+meal];
+  return '<div class="meal-drink-line"><span>随餐饮品'+(total?" · "+total+" mL":"")+'</span>'+
+    (quick?'<button type="button" data-with-water data-field="'+meal+'" aria-pressed="false">＋白水 250 mL</button>':"")+
+    '<button type="button" data-food="meal-drink" data-field="'+meal+'">'+(quick?"其他":total?"修改":"补记饮品")+' ›</button></div>';
+}
+function mealDrinkEditor() {
+  return '<div class="drink-reminder"><div class="drink-heading"><b data-meal-fluids></b><span data-fluids aria-live="polite"></span></div>'+
+    '<div class="meal-cups"><button type="button" data-add-water aria-pressed="false">白水</button>'+
+    ["美式","拿铁","茶","牛奶"].map(name=>'<button type="button" data-beverage="'+name+'" aria-pressed="false">'+name+'</button>').join("")+'</div>'+
+    '<div class="food-grid drink-inputs"><label data-fluid-box hidden><span data-drink-label>饮品（mL）</span><input name="ml" type="number" inputmode="numeric" min="0" max="10000" placeholder="不计可留空"></label>'+
+    '<label data-water-box hidden>另喝白水（mL）<input name="sideWater" type="number" inputmode="numeric" min="0" max="5000" placeholder="按实际填写"></label></div>'+
+    '<p data-tip></p></div>';
 }
 function quickWater(day) {
   const key="water_"+crypto.randomUUID();
@@ -250,8 +276,11 @@ function quickWater(day) {
 }
 function editWater(day) {
   const {total,goal,cups,drinks}=fluidState(day);
-  const log=drinks.map(row=>'<div class="food-row"><span>'+esc(row.name)+'<small>随饮食记入，点开可改</small></span><button type="button" data-drink="'+row.field+'">'+row.ml+' mL ›</button></div>').join("")+
-    cups.map(([id,ml])=>'<div class="food-row"><span>白水 · '+ml+' mL</span><button type="button" data-undo-water="'+id+'">撤销</button></div>').join("");
+  const log=drinks.map(row=>'<div class="food-row"><span>'+esc(row.name)+'<small>'+esc(row.kind)+' · 随饮食记入</small></span><button type="button" data-drink="'+row.field+'">'+row.ml+' mL ›</button></div>').join("")+
+    cups.map(([id,ml])=>{
+      const suffix=id.slice(6), kind=mealNames[suffix] || get(day)["eat_"+suffix]?.kind;
+      return '<div class="food-row"><span>'+esc(kind?kind+" · 随餐白水":"白水")+' · '+ml+' mL</span><button type="button" data-undo-water="'+id+'">撤销</button></div>';
+    }).join("");
   const form=nutritionSheet("今天喝了多少",'<h3>'+fluidText(total,goal)+'</h3><p>咖啡、茶和牛奶按饮用量计入，随餐记过的不用再加一次。</p>'+
     '<label>再记一杯白水（mL）<input type="number" name="cup" min="1" max="5000" inputmode="numeric" placeholder="只改目标时留空"></label>'+
     '<div class="cup-options">'+[150,250,350,500].map(n=>'<button type="button" data-size="'+n+'">'+n+'</button>').join("")+'</div>'+
@@ -291,24 +320,74 @@ function foodHint(items,kind,day) {
 
 // Updates are previews until the intake form is submitted. An explicit calorie
 // correction is sticky until the user chooses to use the reference again.
-function attachFoodGuide(form, day, row, regular, locked, linked) {
+function attachFoodGuide(form, day, row, regular, locked, linked, targetField, updateButton) {
   const f=form.elements, status=form.querySelector("[data-estimate]");
   const panel=form.querySelector("[data-reference]");
-  const fluid=fluidState(day);
+  const fluid=fluidState(day), data=get(day);
   const originalKind=f.kind.value;
   let manual=locked, manualMl=false, manualKind=!!linked;
   let result={items:[],unknown:[]}, selectedIndex=0;
-  const ml=f.ml, box=form.querySelector("[data-fluid-box]");
-  f.kind.addEventListener("change",()=>{manualKind=true; box.hidden=!(ml.value || manualMl || f.kind.value==="饮料"); refreshFluid();});
-  function refreshFluid() {
-    const key=Object.keys(mealNames).find(key=>mealNames[key]===f.kind.value);
-    const priorMl=locked || linked ? row.ml : key && get(day)["eat_"+key]?.ml;
-    const saved=fluid.total-(priorMl||0)+Number(ml.value||0);
-    form.querySelector("[data-add-water]").hidden=!box.hidden;
-    const suffix=fluid.goal && saved>=fluid.goal?" · 已达自定目标":"";
-    form.querySelector("[data-fluids]").textContent="今日饮用量 "+fluidText(saved,fluid.goal)+suffix;
-    form.querySelector("[data-tip]").textContent=foodHint(result.items,f.kind.value,day);
+  const ml=f.ml, water=f.sideWater, box=form.querySelector("[data-fluid-box]");
+  const waterBox=form.querySelector("[data-water-box]");
+  const waterButton=form.querySelector("[data-add-water]");
+  const beverageButtons=form.querySelectorAll("[data-beverage]");
+  let waterField="", waterChosen=false;
+  const savedExplicitWater=row.name && foodGuide.parse(row.name).items.some(t=>t.food.name==="白水");
+  function syncWaterField() {
+    const field=targetField();
+    if(field===waterField) return;
+    waterField=field;
+    const saved=data[mealWaterKey(field)]||0;
+    if(!waterChosen) water.value=saved || mealWaterDraft(day,field.slice(4)) || "";
+    waterBox.hidden=!water.value;
   }
+  f.kind.addEventListener("change",()=>{manualKind=true;refreshFluid();});
+  function refreshFluid() {
+    syncWaterField();
+    updateButton();
+    const drinks=result.items.filter(item=>item.food.drink);
+    const hasWater=drinks.some(item=>item.food.name==="白水");
+    const added=Number(ml.value)+Number(water.value);
+    const projected=fluid.total-mealFluid(data,waterField)+added;
+    box.hidden=!(drinks.length || ml.value || manualMl || f.kind.value==="饮料");
+    form.querySelector("[data-drink-label]").textContent=(drinks.length===1?drinks[0].alias:"饮品合计")+"（mL）";
+    form.querySelector("[data-meal-fluids]").textContent=added?"本次 "+added+" mL":"喝了什么？";
+    form.querySelector("[data-fluids]").textContent="今日 "+fluidText(projected,fluid.goal);
+    waterButton.setAttribute("aria-pressed",hasWater || !waterBox.hidden);
+    waterButton.textContent=hasWater && waterBox.hidden?"白水 ✓":"白水";
+    for(const b of beverageButtons) {
+      const food=foodGuide.foods.get(b.dataset.beverage);
+      const matched=drinks.some(t=>t.food===food);
+      b.setAttribute("aria-pressed",matched);
+    }
+    form.querySelector("[data-tip]").textContent=manual && !regular && drinks.length && f.kcal.value!=="" ?
+      "保留了手填的整餐热量，请确认已算上饮品。" : foodHint(result.items,f.kind.value,day);
+  }
+  waterButton.onclick=()=>{
+    if(waterBox.hidden && result.items.some(t=>t.food.name==="白水")) {ml.focus();return;}
+    waterChosen=true;
+    waterBox.hidden=!waterBox.hidden;
+    water.value=waterBox.hidden?"":250;
+    refreshFluid();
+  };
+  water.oninput=()=>{waterChosen=true;refreshFluid();};
+  for(const b of beverageButtons) b.onclick=()=>{
+    const name=b.dataset.beverage, food=foodGuide.foods.get(name);
+    const match=result.items.find(t=>t.food===food);
+    if(match) {
+      const parts=f.dish.value.split("、");
+      if(parts.includes(name)) {
+        parts.splice(parts.indexOf(name),1);
+        f.dish.value=parts.join("、");
+      } else {ml.focus();return;}
+    } else {
+      const value=[f.dish.value.trim(),name].filter(Boolean).join("、");
+      if(value.length>100) {status.textContent="名称太长，请先精简餐食描述。";return;}
+      f.dish.value=value;
+    }
+    manualMl=false;
+    f.dish.dispatchEvent(new Event("input",{bubbles:true}));
+  };
   function showAmount(index) {
     selectedIndex=index;
     const item=result.items[index];
@@ -347,8 +426,13 @@ function attachFoodGuide(form, day, row, regular, locked, linked) {
     refreshFluid();
   }
   function read(initial=false) {
+    const previousDrinks=result.items.filter(t=>t.food.drink);
     result=foodGuide.parse(f.dish.value);
     const {items,unknown}=result;
+    if(manualMl && previousDrinks.length) {
+      const current=items.filter(t=>t.food.drink);
+      if(current.length!==previousDrinks.length || current.some((t,i)=>t.food!==previousDrinks[i].food || t.amount!==previousDrinks[i].amount)) manualMl=false;
+    }
     const {ml:total,kcal}=foodGuide.sum(items);
     if(initial && locked && items.length && !unknown.length && row.kcal===kcal) manual=false;
     if(!manualMl) ml.value=initial && locked ? (row.ml??"") : total || "";
@@ -357,7 +441,11 @@ function attachFoodGuide(form, day, row, regular, locked, linked) {
       f.kind.value=drinkOnly?"饮料":originalKind;
       f.kind.onchange();
     }
-    box.hidden=!(total || ml.value || manualMl || f.kind.value==="饮料");
+    syncWaterField();
+    // A typed glass of water replaces a tentative quick selection.
+    if(!initial && items.some(t=>t.food.name==="白水") && !savedExplicitWater) {
+      water.value="";waterBox.hidden=true;waterChosen=true;
+    }
     showAmount(-1);
     present();
   }
@@ -385,12 +473,6 @@ function attachFoodGuide(form, day, row, regular, locked, linked) {
       if(!form.querySelector("[data-portion]").hidden && result.items[selectedIndex]===drinks[0]) f.grams.value=ml.value;
     }
     present();
-  };
-  form.querySelector("[data-add-water]").onclick=()=>{
-    box.hidden=false;
-    manualMl=true;
-    if(!ml.value) ml.value=250;
-    refreshFluid();
   };
   read(true);
   return {

@@ -718,7 +718,7 @@
 </style>
 <link rel="stylesheet" href="journal.css?v=20261208food">
 <link rel="stylesheet" href="journal-shell.css?v=20261203collage">
-<link rel="stylesheet" href="nutrition.css?v=20261208food">
+<link rel="stylesheet" href="nutrition.css?v=20261208cups">
 </head>
 <body>
 <div id="app"></div>
@@ -729,10 +729,10 @@
 <script src="journal.js?v=20261208food"></script>
 <script src="memos.js?v=20261203collage"></script>
 <script src="food-recognition.js?v=20261208food"></script>
-<script src="food-guide.js?v=20261208food"></script>
-<script src="nutrition.js?v=20261208diary"></script>
+<script src="food-guide.js?v=20261208cups"></script>
+<script src="nutrition.js?v=20261208cups"></script>
 <script src="diet-plan.js?v=20261208plan"></script>
-<script src="book-ui.js?v=20261208food"></script>
+<script src="book-ui.js?v=20261208cups"></script>
 <script>
   var STORAGE_KEY = "meal-habit-checkin-v1";
   var WEEK_SHORT = ["一", "二", "三", "四", "五", "六", "日"];
@@ -2094,7 +2094,7 @@
     } else if (dietFor(selected) && isMeal(field)) {
       if (!future) html += '<div class="meal-quick"><button data-food="meal" data-field="'+field+'">'+
         (d["eat_"+field] ? "查看饮食" : "手动记餐")+'</button><button data-act="focus-toggle" data-field="'+field+'">'+
-        (done ? "仅撤销打卡" : "只打卡")+'</button></div>';
+        (done ? (d["eat_"+field] ? "仅撤销打卡" : "撤销打卡") : "只打卡")+'</button></div>'+mealDrinkLine(field,d);
     } else if (card.action) {
       if (!future) {
         html += '<button type="button" class="focus-primary" data-act="focus-toggle" data-field="' + (reduced ? "reduced" : field) + '">' +
@@ -2115,8 +2115,12 @@
     var field = focusField(fields.concat(other.map(item => item.id)), d);
     var future = isFuture(selected);
     var html = focusCard(field, d, future, detailsOpen === field);
-    if (fields.includes(lastMarked) && d[lastMarked]) html += '<p class="last-action" role="status"><span>已记录 · ' + esc(planCard(lastMarked, selected).title) +
-      '</span><button type="button" data-act="undo-last">' + (d["eat_"+lastMarked] ? "仅撤销打卡" : "撤销") + '</button></p>';
+    if (fields.includes(lastMarked) && d[lastMarked]) {
+      var amount = isMeal(lastMarked) ? mealFluid(d,"eat_"+lastMarked) : 0;
+      html += '<p class="last-action" role="status"><span>已记 · ' + esc(planCard(lastMarked, selected).title) + '</span>' +
+        (isMeal(lastMarked) ? '<button data-food="meal-drink" data-field="'+lastMarked+'">'+(amount?"随餐 "+amount+" mL":"＋补记饮品")+'</button>' : "") +
+        '<button type="button" data-act="undo-last">' + (d["eat_"+lastMarked] ? "仅撤销打卡" : "撤销") + '</button></p>';
+    }
     html += '<section class="day-path" aria-labelledby="path-title"><div class="path-head"><h2 id="path-title">当天安排</h2><small>点选切换</small></div><div class="path-stops">';
     fields.forEach(function (id) {
       var itemCard = planCard(id, selected);
@@ -2129,7 +2133,7 @@
     });
     html += '</div></section>';
     if (!dietFor(selected)) return html + extrasSection(d, future);
-    if (!future) html += '<section class="nutrition">'+homePanel(selected)+fluidPanel(selected)+dailyPreferences(selected,dietFor(selected))+'</section>';
+    if (!future) html += '<section class="nutrition">'+homePanel(selected)+dailyPreferences(selected,dietFor(selected))+'</section>';
     var mealOptions = ["breakfastDone","lunchDone","dinnerDone"].map(function(id) {
       return '<details class="legacy-meal"><summary>'+mealNames[id]+'搭配</summary>'+cardDetail(id,d,future)+'</details>';
     }).join("");
@@ -2279,6 +2283,10 @@
       if (!Object.hasOwn(FIELDS, fname) && !(customPlanId(fname) && planItems(selected).some(item => item.id === fname))) return;
       var day = ensure(selected);
       day[fname] = !day[fname];
+      if (isMeal(fname) && !day["eat_"+fname]) {
+        if (!day[fname]) delete day["water_"+fname];
+        else if (mealWaterDraft(selected,fname)) day["water_"+fname]=250;
+      }
       if (act === "focus-toggle") {
         lastMarked = day[fname] && planCard(fname, selected) ? fname : "";
         pickedField = day[fname] ? "" : (app.querySelector(".focus-card").dataset.focus || "");

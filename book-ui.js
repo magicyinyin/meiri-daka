@@ -299,7 +299,7 @@ function startBook() {
       if (document.visibilityState !== "visible") return;
       var version = bookRenderVersion;
       refreshCloud().then(function (ok) {
-        if (ok && version === bookRenderVersion && !planDraft && !app.querySelector("[data-diet-setup], [data-memo-editor], .food-sheet[open]") && !bookNoteDrafts.size &&
+        if (ok && version === bookRenderVersion && !planDraft && !app.querySelector("[data-diet-setup], [data-memo-editor], .food-sheet[open], [data-with-water][aria-pressed=true]") && !bookNoteDrafts.size &&
           !photoBusy && !app.querySelector("input:focus,textarea:focus")) renderBook(true);
       });
     }

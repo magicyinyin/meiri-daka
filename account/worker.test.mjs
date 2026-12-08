@@ -275,6 +275,11 @@ test("drinks stay linked to meals, independent cups sync, older records still wo
     assert.equal((await patch("waterGoal",ml)).status,400);
   }
   assert.equal((await patch("water_short",120)).status,400);
+  assert.equal((await patch("water_breakfastDone",180)).status,200);
+  const breakfast=(await read(call("a","/api/book"))).days[day];
+  assert.equal(breakfast.water_breakfastDone,180);
+  assert.equal(breakfast[key].ml,200);
+  assert.equal((await patch("water_breakfastDone",null)).status,200);
   assert.equal((await patch(key,null)).status,200);
   assert.deepEqual((await read(call("a","/api/book"))).days[day],{waterGoal:2000,[cup]:250});
   assert.equal((await patch(cup,null)).status,200);

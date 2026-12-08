@@ -122,10 +122,14 @@ function dinnerIdeas(rows,goal,actions=[]) {
     return {label,main,veg,staple,tip,rice,total,score};
   }).sort((a,b)=>a.score-b.score);
 }
+function waterOnlyMeals(data) {
+  return Object.keys(mealNames).filter(id=>data["water_"+id] && !data["eat_"+id]);
+}
 function nutritionPanel(day) {
   if (isFuture(day)) return "";
   const plan=dietFor(day), mode=dietMode(day), regular=mode==="regular";
   const rows=intakes(day), total=energyTotal(rows), goal=regular?0:energyGoal(day);
+  const logCount=rows.length+waterOnlyMeals(get(day)).length;
   const missing=rows.filter(r=>r.kcal===null).length;
   const count=["breakfastDone","lunchDone","dinnerDone"].filter(key=>get(day)[key]).length;
   const balance=goal ? (total>goal?"超出 "+(total-goal):"余 "+(goal-total))+" 千卡" : "估算目标";
@@ -135,11 +139,11 @@ function nutritionPanel(day) {
     '<div class="rhythm-top"><div><span class="rhythm-kicker">'+dietModes[mode][0]+'</span><h2>'+
     (regular?'三餐已记 '+count+' / 3':'已记 '+total+' 千卡')+'</h2></div><button class="add-food" data-food="add">＋ 记饮食</button></div>';
   const energy=regular?"":'<div class="energy-line"><button data-food="log">'+
-    (mode==="energy" ? (goal?"每日目标 "+goal+" 千卡":"今天已记 "+rows.length+" 笔") : '<b>'+total+'</b> '+(goal?" / "+goal:"")+' 千卡')+
+    (mode==="energy" ? (goal?"每日目标 "+goal+" 千卡":"今天已记 "+logCount+" 笔") : '<b>'+total+'</b> '+(goal?" / "+goal:"")+' 千卡')+
     (missing?" · "+missing+" 笔待补":"")+'</button><button data-food="goal">'+(missing && goal?"修改目标":balance)+'</button></div>'+
     (goal?'<progress max="'+goal+'" value="'+Math.min(total,goal)+'" aria-label="已记录热量"></progress>':"");
-  return '<section class="nutrition"><div class="rhythm-card">'+rhythm+energy+
-    '<div class="energy-links"><button data-food="log">明细 · '+rows.length+' 笔</button>'+
+  return '<section class="nutrition"><div class="rhythm-card">'+rhythm+energy+fluidPanel(day)+
+    '<div class="energy-links"><button data-food="log">明细 · '+logCount+' 笔</button>'+
     (mode==="window"?'<button data-food="add">＋ 记饮食</button>':"")+
     (dinner?"":'<button data-food="dinner">晚饭建议 · '+idea.label+'</button>')+'</div></div>'+
     (plan?"":homePanel(day))+'</section>';
@@ -361,8 +365,21 @@ function showDinner(day) {
 function intakeLog(day) {
   const regular=dietMode(day)==="regular";
   const rows=intakes(day);
-  const list=rows.map((r,i)=>'<button class="food-row" type="button" data-row="'+i+'"><span>'+clockText(r.time)+' · '+esc(r.kind)+'<small>'+esc(r.name)+(r.ml?" · "+r.ml+" mL":"")+'</small></span><b>'+(regular?"修改":r.kcal===null?"补热量":r.kcal+" 千卡")+'</b></button>').join("");
-  const form=nutritionSheet(formatMD(day)+" · 饮食明细",list+'<p>已记 '+(regular?rows.length+' 笔':energyTotal(rows)+' 千卡')+(rows.length?"，点任意一笔可修改。":"")+'</p>'+sheetSubmit("＋ 记一笔"));
+  const data=get(day), cups=waterOnlyMeals(data);
+  const list=rows.map((r,i)=>{
+    const fluid=mealFluid(data,r.field);
+    return '<button class="food-row" type="button" data-row="'+i+'"><span>'+clockText(r.time)+' · '+esc(r.kind)+
+      '<small>'+esc(r.name)+'</small>'+(fluid?'<small class="meal-drink-caption">饮用 '+fluid+' mL</small>':"")+
+      '</span><b>'+(regular?"修改":r.kcal===null?"补热量":r.kcal+" 千卡")+'</b></button>';
+  }).join("")+cups.map(id=>{
+    const ml=data["water_"+id], name=mealNames[id];
+    return '<button type="button" class="food-row" data-water-meal="'+id+'"><span>'+name+' · 白水 '+ml+' mL</span><b>修改</b></button>';
+  }).join("");
+  const form=nutritionSheet(formatMD(day)+" · 饮食明细",list+'<p>已记 '+(regular?(rows.length+cups.length)+' 笔':energyTotal(rows)+' 千卡')+(list?"，点任意一笔可修改。":"")+'</p>'+sheetSubmit("＋ 记一笔"));
+  form.querySelectorAll("[data-water-meal]").forEach(b=>b.onclick=()=>{
+    form.closest("dialog").close();
+    editIntake(day,"eat_"+b.dataset.waterMeal,{kind:mealNames[b.dataset.waterMeal],showDrink:true});
+  });
   form.querySelectorAll("[data-row]").forEach(b=>b.onclick=()=>{
     form.closest("dialog").close();
     editIntake(day,rows[Number(b.dataset.row)].field);
@@ -390,8 +407,7 @@ function editIntake(day, id, preset={}, source=null) {
     '<div data-reference hidden></div><div data-portion hidden><label><span data-unit></span><input name="grams" type="number" min="0.1" max="5000" step="0.1" inputmode="decimal"></label>'+
     '<div class="cup-options"><button type="button" data-factor="0.5">半份</button><button type="button" data-factor="1">一份</button><button type="button" data-factor="1.5">一份半</button></div></div>'+
     '<div class="food-grid intake-amounts"><label'+(regular?' hidden':'')+'>整份热量（千卡）<input name="kcal" type="number" min="0" max="20000" step="1" inputmode="numeric" placeholder="可留空或手填" value="'+(row.kcal??"")+'"></label>'+
-    '<label data-fluid-box hidden>计入饮用量（mL）<input name="ml" type="number" inputmode="numeric" min="0" max="10000" placeholder="不计可留空"></label></div>'+
-    '<div class="drink-reminder"><div><span data-fluids></span><button type="button" data-add-water>随餐喝了水？</button></div><p data-tip></p></div>'+
+    '</div>'+mealDrinkEditor()+
     (regular?"":'<details class="food-help"><summary>热量参考怎么算？</summary><p>按可食部分和常见份量估算。米饭、肉类按熟重，燕麦片按干重。照片不能测重，油、糖、酱料和品牌会影响结果。饮料按实际喝下的容量计算。可用包装标示的热量覆盖参考值。</p><a href="https://fdc.nal.usda.gov/download-datasets/" target="_blank" rel="noopener noreferrer">基础食材参考 USDA FoodData Central</a><p>复合餐食按示例配方粗估。未识别全时请补全名称或手填总热量。</p></details>')+
     sheetSubmit("确认记录")+(old?'<button type="button" data-remove>删除这笔饮食</button>':""));
   const f=form.elements;
@@ -401,13 +417,24 @@ function editIntake(day, id, preset={}, source=null) {
   let picked=source, version=0, changed=false;
   f.kind.disabled=!!linked;
   function targetMeal() {return linked || (!id && mealByKind(f.kind.value)) || "";}
+  function standaloneWater() {
+    return !id && !picked && !f.dish.value.trim() && !f.kcal.value && !f.ml.value;
+  }
   function updateButton() {
     const meal=targetMeal();
+    if(standaloneWater() && Number(f.sideWater.value)>0) {
+      confirmButton.textContent="只记录白水";
+      return;
+    }
     confirmButton.textContent=meal ? "确认并打卡"+mealNames[meal] : "确认记录";
   }
   f.kind.onchange=updateButton;
   updateButton();
-  const guide=attachFoodGuide(form,day,row,regular,!!old || preset.kcal!=null,linked || id || preset.kind);
+  const targetField=()=>targetMeal()?"eat_"+targetMeal():freeId;
+  // A blank “记一笔” defaults to the current meal, but its water is a new cup.
+  const fluidField=()=>standaloneWater()?freeId:targetField();
+  const guide=attachFoodGuide(form,day,row,regular,!!old || preset.kcal!=null,linked || id || preset.kind,fluidField,updateButton);
+  if(preset.showDrink) requestAnimationFrame(()=>form.querySelector(".drink-reminder")?.scrollIntoView({block:"center"}));
   const choices=form.querySelector("[data-choices]");
   function touched() {
     changed=true;delete f.dish.dataset.auto;status.textContent="";choices.replaceChildren();
@@ -462,19 +489,27 @@ function editIntake(day, id, preset={}, source=null) {
     finally {if(stamp===version) confirmButton.disabled=false;}
   });
   if(old) form.querySelector("[data-remove]").onclick=()=>{
-    if(confirm((linked?"删除这笔饮食并撤销对应的打卡？":"删除这笔进食记录？")+"已保存的手账照片会保留。")) {
-      sheetSave(form,day,d=>{delete d[id];if(linked) d[linked]=false;});
+    if(confirm((linked?"删除这笔饮食和随餐饮用量，并撤销打卡？":"删除这笔饮食和对应饮用量？")+"已保存的手账照片会保留。")) {
+      sheetSave(form,day,d=>{delete d[id];delete d[mealWaterKey(id)];if(linked) d[linked]=false;});
     }
   };
   form.onsubmit=async e=>{
     e.preventDefault();
     if(confirmButton.disabled || photoEpoch!==epoch || !form.isConnected) return;
-    const meal=targetMeal(), field=meal?"eat_"+meal:freeId;
+    const water=Number(f.sideWater.value);
+    if(water && standaloneWater()) {
+      sheetSave(form,day,d=>{d["water_"+crypto.randomUUID()]=water;});
+      return;
+    }
+    const meal=targetMeal(), field=targetField();
     const existing=get(day)[field];
     if(!id && existing && !confirm(f.kind.value+"已记过「"+existing.name+"」，要用这次内容更新吗？")) return;
     const item={time:timeValue(form),kind:f.kind.value,name:f.dish.value.trim()||f.kind.value,
       kcal:regular?(existing?.kcal??null):f.kcal.value===""?null:Number(f.kcal.value)};
     if(Number(f.ml.value)>0) item.ml=Number(f.ml.value);
+    const waterKey=mealWaterKey(field);
+    // Recording only plain water must not create a meal time or an energy entry.
+    const waterOnly=linked && !old && !picked && !f.dish.value.trim() && !f.kcal.value && !item.ml && (water || get(day)[waterKey]);
     confirmButton.disabled=true;
     form.querySelector("[data-close]").disabled=true;
     form.closest("dialog").oncancel=event=>event.preventDefault();
@@ -490,12 +525,14 @@ function editIntake(day, id, preset={}, source=null) {
       }
       if(epoch!==photoEpoch) return;
       sheetSave(form,day,d=>{
-        d[field]=item;
+        if(water) d[waterKey]=water;
+        else delete d[waterKey];
+        if(!waterOnly) d[field]=item;
         if(meal) {
           d[meal]=true;
           if(selected===day) {pickedField="";lastMarked=meal;}
         }
-        if(item.kcal!==0 && item.time>d.lastBite) delete d.lastBite;
+        if(!waterOnly && item.kcal!==0 && item.time>d.lastBite) delete d.lastBite;
         if(!meal && (picked || d["label_"+field])) d["label_"+field]=item.name;
       });
     } catch(err) {form.querySelector("[data-error]").textContent=err.message || "暂时未能保存，请重试。";}
@@ -511,6 +548,14 @@ function editIntake(day, id, preset={}, source=null) {
 function startNutrition() {
   const actions={cup:quickWater,water:editWater,add:editIntake,log:intakeLog,clock:editWindow,home:editHome,dinner:showDinner,goal:editGoal};
   app.addEventListener("click",event=>{
+    const toggle=event.target.closest("[data-with-water]");
+    if(toggle && !isFuture(selected) && (!cloudMode || cloudState==="ready")) {
+      const active=toggle.getAttribute("aria-pressed")!=="true";
+      toggle.setAttribute("aria-pressed",active);
+      toggle.textContent=(active?"✓":"＋")+"白水 250 mL";
+      toggle.closest(".focus-card").querySelector("[data-act=focus-toggle]").textContent=active?"一起打卡":"只打卡";
+      return;
+    }
     const habit=event.target.closest("[data-habit]");
     if(habit && !isFuture(selected) && (!cloudMode || cloudState==="ready") && dietFor(selected)?.actions.includes(habit.dataset.habit)) {
       const data=ensure(selected), field="habit_"+habit.dataset.habit;
@@ -518,8 +563,8 @@ function startNutrition() {
     }
     const b=event.target.closest("[data-food]");
     if(!b || (b.dataset.food!=="goal" && isFuture(selected)) || cloudMode && cloudState!=="ready") return;
-    if(b.dataset.food==="meal") {
-      editIntake(selected,"eat_"+b.dataset.field,{kind:mealNames[b.dataset.field]});
+    if(b.dataset.food==="meal" || b.dataset.food==="meal-drink") {
+      editIntake(selected,"eat_"+b.dataset.field,{kind:mealNames[b.dataset.field],showDrink:b.dataset.food==="meal-drink"});
       return;
     }
     actions[b.dataset.food](selected);

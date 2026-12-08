@@ -56,3 +56,18 @@ test("one cup is never counted twice on an edit, goal is dated",()=>{
   assert.equal(ctx.fluidState("2026-12-09").goal,2000);
   assert.equal(ctx.fluidState("2026-12-09").total,0);
 });
+test("water with a meal and independent cups do not change the meal's energy",()=>{
+  const day="2026-12-05", data={water_lunchDone:180,water_12345678:250};
+  ctx.db={days:{[day]:data}};
+  assert.equal(ctx.mealFluid(data,"eat_lunchDone"),180);
+  assert.equal(ctx.intakes(day).length,0);
+  data.eat_lunchDone={name:"拿铁和鸡蛋",kind:"午餐",time:720,kcal:305,ml:300};
+  assert.equal(ctx.mealFluid(data,"eat_lunchDone"),480);
+  assert.equal(ctx.fluidState(day).total,730);
+  data.water_lunchDone=120;
+  assert.equal(ctx.fluidState(day).total,670);
+  assert.equal(ctx.energyTotal(ctx.intakes(day)),305);
+  delete data.water_lunchDone;
+  assert.equal(ctx.mealFluid(data,"eat_lunchDone"),300);
+  assert.equal(ctx.fluidState(day).total,550);
+});
