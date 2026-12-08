@@ -18,7 +18,7 @@ const cardIds = new Set([
 const customId = id => typeof id === "string" && /^custom_[A-Za-z0-9_-]{8,64}$/.test(id);
 const memoId = id => typeof id === "string" && /^memo_[A-Za-z0-9_-]{8,64}$/.test(id);
 function validPhotoField(id) {
-  return typeof id === "string" && (cardIds.has(id) || customId(id) || memoId(id) || /^eat_[A-Za-z0-9_-]{8,64}$/.test(id) ||
+  return typeof id === "string" && (cardIds.has(id) || customId(id) || memoId(id) || decorPhotoField.test(id) || /^eat_[A-Za-z0-9_-]{8,64}$/.test(id) ||
     /^extra_[A-Za-z0-9_-]{1,39}$/.test(id));
 }
 const dict = value => value !== null && typeof value === "object" && !Array.isArray(value);
@@ -51,12 +51,24 @@ function validExtra(item) {
 }
 const luoboIds = new Set(["bowl","tilt","sleep","lounge","drink","keys","birthday","peek","chin","duvet","hide","walk","meal","move","prep","yay","sketch-bowl","sketch-tilt","sketch-sleep","sketch-lounge"]);
 const dietActions = new Set(["water","pair","walk","color","fish","grain","egg","beans","lean","steam","sauce","light","greens","fruit","leaf"]);
+const decorPhotoField=/^deco_[A-Za-z0-9_-]{8,64}$/;
+const decorTextField=/^ink_[A-Za-z0-9_-]{8,64}$/;
+function validDecoration(id,piece) {
+  const within=(n,min,max)=>Number.isInteger(n) && n>=min && n<=max;
+  if(!piece || typeof piece!=="object" || Array.isArray(piece) ||
+      !within(piece.x,0,1000) || !within(piece.y,0,1000)) return false;
+  const count=Object.keys(piece).length;
+  if(decorPhotoField.test(id)) return count===4 && within(piece.size,16,60) && within(piece.angle,-30,30);
+  return decorTextField.test(id) && count===6 && within(piece.size,14,32) && within(piece.angle,-15,15) &&
+    ["cocoa","rose","blue","leaf"].includes(piece.color) && typeof piece.text==="string" &&
+    !!piece.text.trim() && piece.text.length<=60 && piece.text.split(/\r\n?|\n/).length<=4;
+}
 function validJournalLayout(layout) {
   if(!Array.isArray(layout) || layout.length>512) return false;
   const seen=new Set();
   return layout.every(item=>{
     if(!item || typeof item!=="object" || Array.isArray(item) || Object.keys(item).length!==3 ||
-       typeof item.id!=="string" || !/^(date|weather|cat|note|(?:photo|memo|check|activity):[A-Za-z0-9_-]{1,110})$/.test(item.id) ||
+       typeof item.id!=="string" || !/^(date|weather|cat|note|(?:photo|caption|memo|check|activity):[A-Za-z0-9_-]{1,110})$/.test(item.id) ||
        seen.has(item.id) || ![item.x,item.y].every(n=>Number.isInteger(n) && n>=0 && n<=1000)) return false;
     seen.add(item.id);
     return true;
@@ -96,6 +108,10 @@ function validFieldChange(change) {
     return value===null || change.day <= new Date(Date.now()+8*3600000).toISOString().slice(0,10) &&
       allowedKeys(value,["pose","x","y","size","angle"]) && luoboIds.has(value.pose) &&
       within(value.x,0,1000) && within(value.y,0,1000) && within(value.size,16,38) && within(value.angle,-30,30);
+  }
+  if (decorPhotoField.test(field) || decorTextField.test(field)) {
+    return value===null || change.day <= new Date(Date.now()+8*3600000).toISOString().slice(0,10) &&
+      validDecoration(field,value);
   }
   if (field === "luoboSticker") return value === null || luoboIds.has(value) &&
     change.day <= new Date(Date.now()+8*3600000).toISOString().slice(0,10);
@@ -389,6 +405,9 @@ export default {
       if (url.pathname === "/api/book") return await bookRoute(request,store,ctx);
       const match = /^\/api\/photos\/(\d{4}-\d{2}-\d{2})\/([A-Za-z0-9_-]+)$/.exec(url.pathname);
       requireOk(match && validDay(match[1]) && validPhotoField(match[2]),404,"没有这张照片。");
+      if (request.method==="PUT" && decorPhotoField.test(match[2])) {
+        requireOk(match[1]<=new Date(Date.now()+8*3600000).toISOString().slice(0,10),400,"不能为未来日期添加贴纸。");
+      }
       return await photoRoute(request,store,ctx, match[1]+"/"+match[2]);
     } catch (err) {
       if (err instanceof ClientError) return json({error:err.message},err.status);

@@ -379,3 +379,31 @@ test("daily layout validates anchors and resets independently from photos and pr
   assert.equal(remaining[name],undefined);
   assert.equal(remaining.habit_fish,true);
 });
+
+test("standalone decorations and captions stay private and separate from breakfast",async()=>{
+  const {call}=session();
+  const set=(field,value,date=day)=>call("a","/api/book","PATCH",changes(date,field,value));
+  const album="deco_abcdefgh", words="ink_abcdefgh", url="/api/photos/"+day+"/"+album;
+  const image={x:0,y:1000,size:60,angle:30};
+  const ink={...image,size:22,angle:-5,color:"rose",text:"一页好心情 ♡"};
+  assert.equal((await call("a",url,"PUT",png)).status,200);
+  assert.equal((await call("a",url)).status,200);
+  assert.equal((await call("b",url)).status,404);
+  assert.equal((await call("a",url.replace(album,words),"PUT",png)).status,404);
+  assert.equal((await call("a",url.replace(day,"2099-01-01"),"PUT",png)).status,400);
+  assert.equal((await set(album,image)).status,200);
+  assert.equal((await set(words,ink)).status,200);
+  assert.equal((await set("journalLayout",[{id:"caption:breakfast",x:200,y:500}])).status,200);
+  assert.equal((await set(words,ink,"2099-01-01")).status,400);
+  for(const invalid of [image,{...ink,size:50},{...ink,color:"url(x)"},{...ink,text:" "},{...ink,html:"<script>"}])
+    assert.equal((await set(words,invalid)).status,400);
+  for(const invalid of [ink,{...image,size:61},{...image,x:1.7},{...image,url:"https://example.com"}])
+    assert.equal((await set(album,invalid)).status,400);
+  assert.equal((await read(call("b","/api/book"))).days[day],undefined);
+  assert.equal((await call("a",url,"DELETE")).status,200);
+  assert.equal((await set(album,null)).status,200);
+  const remaining=(await read(call("a","/api/book"))).days[day];
+  assert.equal(remaining[album],undefined);
+  assert.deepEqual(remaining[words],ink);
+  assert.equal(remaining.breakfastDone,undefined);
+});

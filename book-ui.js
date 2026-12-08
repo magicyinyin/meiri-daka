@@ -106,9 +106,13 @@ async function bookDrawDays(container, stamp) {
     photos = cloudMode ? await cloudJournalEntries() : await listGuestStickerEntries();
   } catch (error) { imageReadFailed = true; }
   if (stamp !== bookRenderVersion || !container.isConnected) return;
-  var bySlot = new Map();
+  var bySlot = new Map(), decorations = new Map();
   photos.forEach(function (entry) {
     var slot = entry.day + "/" + entry.field;
+    if (decorPhotoField.test(entry.field)) {
+      if (entry.blob) decorations.set(slot,entry.blob);
+      return;
+    }
     var label = bookItemLabel(entry.day,entry.field);
     var dish = isMeal(entry.field) && db.days[entry.day]?.["eat_"+entry.field]?.name;
     var annotation = dish && dish !== label ? label+" · "+dish : label;
@@ -146,14 +150,15 @@ async function bookDrawDays(container, stamp) {
     today:todayKey(), initialDay:journalReadingDay, notes:notes, memos:memos, weather:weather, recordDays:recordDays,
     dateBar:app.querySelector("[data-diary-dates]"),
     arrangeBar:app.querySelector(".book-switch"),
-    stickerDays:Object.keys(db.days).filter(day=>!isFuture(day) && (validLuobo(db.days[day].luoboSticker) || db.days[day].journalLayout?.length || placedLuobos(db.days[day]).length)),
+    stickerDays:Object.keys(db.days).filter(day=>!isFuture(day) && (validLuobo(db.days[day].luoboSticker) || db.days[day].journalLayout?.length || placedJournalPieces(db.days[day]).length)),
     stickerForDay:function (day) { return db.days[day]?.luoboSticker; },
     layoutForDay:day=>db.days[day]?.journalLayout,
     onLayout:saveJournalLayout,
-    stickersForDay:day=>placedLuobos(db.days[day]),
+    stickersForDay:day=>placedJournalPieces(db.days[day]),
+    decorationPhoto:(day,id)=>decorations.get(day+"/"+id),
     onDecorate:editLuoboSticker,
-    onMoveSticker:moveLuobo,
-    onEditSticker:adjustLuobo,
+    onMoveSticker:moveJournalPiece,
+    onEditSticker:editJournalPiece,
     arrangementForDay:function (day) { return (db.days[day] || {}).journalArrangement; },
     onDay:function (day) { journalReadingDay = day; },
     orderForDay:function (day) { return agendaFields(day).concat(extrasOf(get(day)).map(function (item) { return "extra_" + item.id; })); },

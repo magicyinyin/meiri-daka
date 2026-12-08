@@ -386,26 +386,72 @@ button.journal-weather { min-height: 34px; padding: 2px; border: 0; border-botto
 .luobo-actions {display:grid;grid-template-columns:1fr 1.5fr;gap:16px;margin-top:12px}
 .luobo-actions [data-remove-piece] {color:var(--accent-ink)}
 .luobo-actions .food-confirm {border-radius:14px}
+.luobo-actions .food-confirm:only-child { grid-column:1/-1; }
+.decor-create { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:14px; }
+.food-sheet .decor-create button {
+  display:flex; align-items:center; justify-content:center; gap:8px; border-radius:14px;
+  background:#f9e6e4; color:#953f57; font-size:.98rem; font-weight:600;
+}
+.decor-create svg { width:22px; height:22px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linejoin:round; }
+.food-sheet .decor-create button:last-child { background:#e7eef8; color:#4b5885; }
+.decor-create span { font:400 1.25rem var(--diary-hand); }
+.decor-choice { margin:10px auto; width:fit-content; }
+.food-sheet .decor-choice button { padding:6px 16px; min-height:38px; color:var(--muted); border-radius:11px; }
+.decor-choice button[aria-pressed=true] { color:var(--accent-ink); background:#fffdf9; box-shadow:0 1px 4px #74555122; }
+.decor-photo img, .luobo-adjust .luobo-sample img {
+  filter:drop-shadow(2px 0 #fffefa) drop-shadow(-2px 0 #fffefa) drop-shadow(0 2px #fffefa)
+    drop-shadow(0 -2px #fffefa) drop-shadow(0 3px 1.5px #79545730);
+}
+.luobo-piece.decor-text {
+  aspect-ratio:auto; width:max-content; max-width:76%; min-height:44px;
+  display:grid; place-items:center; padding:2px; text-align:left;
+}
+.journal-ink {
+  display:block; pointer-events:none; min-width:0; max-width:100%; white-space:pre-wrap;
+  overflow-wrap:anywhere; color:var(--ink-color); font:400 21px/1.36 var(--diary-hand);
+  text-shadow:0 1px 1px #fffdf7,1px 0 1px #fffdf7,-1px 0 1px #fffdf7,0 -1px 1px #fffdf7;
+}
+[data-ink=cocoa] { --ink-color:#614137; }
+[data-ink=rose] { --ink-color:#b0365b; }
+[data-ink=blue] { --ink-color:#505a9a; }
+[data-ink=leaf] { --ink-color:#39705d; }
+.luobo-adjust .luobo-sample { overflow:hidden; }
+.luobo-sample .journal-ink { max-width:85%; }
+.luobo-adjust:has(textarea) .luobo-sample { min-height:110px; height:auto; padding:22px 0; }
+.luobo-adjust textarea:focus-visible { outline:2px solid var(--accent); outline-offset:1px; }
+.luobo-adjust textarea {
+  width:100%; margin:12px 0 0; padding:10px 12px; border:1px solid var(--edge); border-radius:14px;
+  font:inherit; font-size:1rem; line-height:1.5; background:#fff; color:var(--ink); resize:vertical;
+}
+.ink-palette { display:flex; justify-content:center; gap:6px; }
+.ink-palette button { width:44px; display:grid; place-items:center; }
+.ink-palette button::before { content:""; display:block; width:23px; height:23px; border-radius:50%; background:var(--ink-color); }
+.ink-palette button[aria-pressed=true]::before { outline:2px solid var(--ink-color); outline-offset:3px; }
 
 .luobo-pasted summary {padding:10px 0;color:var(--accent-ink);cursor:pointer}
+.luobo-pasted button { min-width:0; }
+.luobo-pasted button span { max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 
 /* The page stays in its original grid until an item is deliberately lifted. */
 .journal-day { isolation:isolate; }
 .journal-day .journal-collage { isolation:auto; }
 .journal-day [data-move-id] {
-  position:relative; -webkit-user-select:none; user-select:none; -webkit-touch-callout:none;
+  position:relative; touch-action:none; cursor:grab; -webkit-user-select:none; user-select:none; -webkit-touch-callout:none;
   -webkit-tap-highlight-color:transparent;
 }
 .journal-day [data-move-id] img { -webkit-user-drag:none; }
-.journal-day .journal-sticker { touch-action:none; cursor:grab; }
-.journal-day .journal-sticker > * { pointer-events:none; }
+.journal-day .journal-tile { overflow:visible; }
+.journal-day .journal-photo-mat, .journal-character > img, .journal-item-name > * { pointer-events:none; }
+.journal-day .journal-weather { -webkit-user-drag:none; -webkit-touch-callout:none; }
+.journal-day :is(.journal-note,.journal-memo) { width:fit-content; max-width:100%; }
+.journal-day .journal-tile:has(.journal-item-name.placed) { z-index:3; }
+.journal-day .journal-tile:has(.journal-item-name.lifting) { z-index:6; }
 .journal-day .journal-day-meta, .journal-checks li { width:fit-content; max-width:100%; }
 .journal-pocket .journal-checks { transform:none; }
 .journal-day [data-move-id].placed { z-index:3; }
 .journal-day [data-move-id].lifting {
   z-index:6; cursor:grabbing; filter:drop-shadow(0 5px 4px #60413340);
 }
-.journal-day .lifting:not(.journal-sticker) { outline:2px dashed var(--accent); outline-offset:3px; border-radius:6px; }
 .journal-day [data-move-id]:focus-visible {outline:2px dashed var(--accent);outline-offset:3px}
 .luobo-tabs { display:flex; padding:3px; background:#f7eee6; border-radius:14px; }
 .luobo-picker .luobo-tabs button {text-decoration:none; min-height:38px; padding:6px 12px; border-radius:11px; color:var(--muted)}

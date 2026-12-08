@@ -74,7 +74,7 @@ test("free stickers have distinct keys, bounded geometry and known images",()=>{
   assert.equal(ctx.validLuoboPiece(item),true);
   for(const bad of [{pose:"__proto__"},{pose:"https://example.com"},{size:99},{angle:31},{x:1001},{y:-1},{x:NaN},{x:3.5},{url:"url"}])
     assert.equal(ctx.validLuoboPiece({...item,...bad}),false);
-  assert.equal(ctx.placedLuobos({luobo_12345678:item,luobo_22222222:item,luoboSticker:"sleep",luobo_short:item}).length,2);
+  assert.equal(ctx.placedJournalPieces({luobo_12345678:item,luobo_22222222:item,luoboSticker:"sleep",luobo_short:item}).length,2);
   assert.equal(ctx.luoboCoordinate(-10),0);
   assert.equal(ctx.luoboCoordinate(1001),1000);
   assert.equal(ctx.luoboCoordinate(123.6),124);
@@ -106,4 +106,19 @@ test("today shows statuses without thumbnails or a preferences checklist",()=>{
   assert.doesNotMatch(src("diet-plan.js"),/data-habit|饮食小目标/);
   assert.doesNotMatch(src("nutrition.js"),/data-habit/);
   assert.match(src("journal.js"),/journal-add-sticker", "装扮"/);
+});
+
+test("album and ink pieces have distinct shapes and never become meals",()=>{
+  const photo={x:133,y:196,size:36,angle:-7};
+  const ink={...photo,size:21,color:"blue",text:"今天的光 ♡"};
+  const rec={deco_12345678:photo,ink_12345678:ink,luobo_12345678:{...photo,pose:"sleep"}};
+  assert.equal(ctx.placedJournalPieces(rec).length,3);
+  assert.equal(ctx.validDecoration("ink_12345678",photo),false);
+  assert.equal(ctx.validDecoration("deco_12345678",ink),false);
+  for(const patch of [{text:" "},{text:"a\nb\nc\nd\ne"},{text:"字".repeat(61)},{color:"url(x)"},{size:33},{angle:16},{x:-1}])
+    assert.equal(ctx.validDecoration("ink_12345678",{...ink,...patch}),false);
+  const day="2026-12-08";
+  ctx.db.days={[day]:rec};
+  assert.equal(ctx.intakes(day).length,0);
+  assert.equal(ctx.validJournalLayout([{id:"photo:breakfast",x:0,y:0},{id:"caption:breakfast",x:900,y:450}]),true);
 });

@@ -12,7 +12,7 @@
   function backupMemoId(field) { return /^memo_[A-Za-z0-9_-]{8,64}$/.test(field); }
 
   function backupStickerField(field) {
-    return typeof field === "string" && (Object.hasOwn(CARDS, field) || customPlanId(field) || backupMemoId(field) || /^eat_[A-Za-z0-9_-]{8,64}$/.test(field) ||
+    return typeof field === "string" && (Object.hasOwn(CARDS, field) || customPlanId(field) || backupMemoId(field) || decorPhotoField.test(field) || /^eat_[A-Za-z0-9_-]{8,64}$/.test(field) ||
       /^extra_[A-Za-z0-9_-]{1,39}$/.test(field));
   }
 
@@ -103,6 +103,8 @@
             (value.kcal === null || Number.isInteger(value.kcal) && value.kcal >= 0 && value.kcal <= 20000) &&
             (!Object.hasOwn(value,"ml") || Number.isInteger(value.ml) && value.ml>=0 && value.ml<=10000) &&
             Object.keys(value).every(k=>["time","kind","name","kcal","ml"].includes(k)));
+        } else if (decorPhotoField.test(field) || decorTextField.test(field)) {
+          backupCheck(validDecoration(field,value) && !isFuture(day));
         } else if (luoboField.test(field)) {
           backupCheck(validLuoboPiece(value) && !isFuture(day));
         } else if (field === "luoboSticker") {

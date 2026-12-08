@@ -136,7 +136,7 @@
     function discard(leaf) {
       leaf.disposeLayout?.();
       leaf.node.remove();
-      leaf.node.querySelectorAll(".journal-thumb").forEach(function (image) {
+      leaf.node.querySelectorAll(".journal-thumb, .decor-photo img").forEach(function (image) {
         URL.revokeObjectURL(image.src);
       });
     }
@@ -285,7 +285,11 @@
       items.forEach(function (pair) {
         var item = pair[1];
         shownLabels.add(item.label);
-        if (item.blob) photos.push(movable(photoButton(item, label),"photo:"+pair[0]));
+        if (item.blob) {
+          const tile = movable(photoButton(item,label),"photo:"+pair[0]);
+          movable(tile.querySelector(".journal-item-name"),"caption:"+pair[0]);
+          photos.push(tile);
+        }
         if (item.isMemo) {
           var body = item.body && item.body !== item.label ? item.body : "";
           if (body || !item.blob) {
@@ -351,17 +355,30 @@
         var button = element("button", "luobo-piece");
         button.type = "button";
         button.dataset.piece = id;
-        button.setAttribute("aria-label", "调整萝卜贴纸 · "+luoboPoses[sticker.pose]);
-        var image = element("img");
-        image.src = luoboSrc(sticker.pose);
-        image.alt = "";
-        image.draggable = false;
-        button.append(image);
+        if (decorTextField.test(id)) {
+          button.classList.add("decor-text");
+          button.setAttribute("aria-label","编辑文字 · "+sticker.text);
+          const ink=element("span","journal-ink",sticker.text);
+          ink.dataset.ink=sticker.color;
+          ink.style.fontSize=sticker.size+"px";
+          button.append(ink);
+        } else {
+          const custom=decorPhotoField.test(id);
+          const blob=custom && handlers.decorationPhoto?.(day,id);
+          if (custom && !blob) return;
+          if (custom) button.classList.add("decor-photo");
+          button.setAttribute("aria-label",custom ? "调整相册贴纸" : "调整萝卜贴纸 · "+luoboPoses[sticker.pose]);
+          const image=element("img");
+          image.src=custom ? URL.createObjectURL(blob) : luoboSrc(sticker.pose);
+          image.alt="";
+          image.draggable=false;
+          button.append(image);
+        }
         layer.append(button);
         button.disabled = !handlers.onMoveSticker || !handlers.onEditSticker || day > handlers.today;
-        bindLuoboPiece(button, sticker,
+        bindJournalPiece(button, sticker,
           value => !fold && handlers.onMoveSticker(day,id,value),
-          value => { if (!fold) handlers.onEditSticker(day,id,value); });
+          value => { if (!fold) handlers.onEditSticker(day,id,value,button.firstChild.src); });
       });
       const leaf={node:block};
       if (handlers.onLayout && day<=handlers.today) {
@@ -488,7 +505,7 @@
       turn(index === dates.length - 1 ? index - 1 : index + 1, event.clientY);
     }
     content.addEventListener("click", function (event) {
-      if (event.target.closest("button, a, input, select, textarea, .journal-character") || event.defaultPrevented) return;
+      if (event.target.closest("button, a, input, select, textarea, [data-move-id]") || event.defaultPrevented) return;
       tapPaper(event);
     });
     count.addEventListener("click", tapPaper);
@@ -497,7 +514,7 @@
 
     content.addEventListener("touchstart", function (event) {
       finish();
-      if (event.target.closest(".luobo-piece, .journal-sticker")) { touch = null; return; }
+      if (event.target.closest(".luobo-piece, [data-move-id]")) { touch = null; return; }
       var point = event.touches[0];
       touch = event.touches.length === 1 ? { x: point.clientX, y: point.clientY, started: event.timeStamp } : null;
     }, {passive:true});
@@ -588,13 +605,41 @@ function editLuoboSticker(day,paper) {
     '<button type="button" data-picker="replace" aria-pressed="false">换萝卜</button></div>'+
     (db.days[day]?.journalLayout?.length ? '<button type="button" data-reset-layout>恢复排版</button>' :
      paper.querySelectorAll(".journal-tile").length>=2 ? '<button type="button" data-rearrange>换个摆法</button>' : "")+'</div>';
-  const hint="萝卜和照片直接拖动，文字长按再拖，松手自动保存。";
-  const form=nutritionSheet("装扮手账",tools+'<p data-picker-hint>'+hint+'</p>'+
+  const hint="拖动文字或贴纸，松手自动保存。";
+  const create='<div class="decor-create"><button type="button" data-album>'+
+    '<svg aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="4"/><circle cx="9" cy="10" r="1.5"/><path d="m4 18 5-4 3 2 4-5 5 5"/></svg>相册贴纸</button>'+
+    '<input type="file" data-decor-file hidden accept="image/*">'+
+    '<button type="button" data-write-ink><span aria-hidden="true">Aa</span>写文字</button></div>';
+  const form=nutritionSheet("装扮手账",tools+create+'<p data-picker-hint role="status">'+hint+'</p>'+
     '<button type="button" data-auto-pose hidden>恢复每日轮换</button>'+tiles);
   form.classList.add("luobo-picker");
+  const input=form.querySelector("[data-decor-file]"),album=form.querySelector("[data-album]");
+  const status=form.querySelector("[data-picker-hint]"),dialog=form.closest("dialog");
+  album.onclick=()=>input.click();
+  input.onchange=async()=>{
+    const file=input.files[0];
+    if(!file || album.disabled) return;
+    input.value="";
+    album.disabled=true;
+    status.textContent="正在制作贴纸…";
+    try {
+      const images=await prepareDecorPhoto(file);
+      if(!dialog.open || !paper.isConnected) return;
+      dialog.close();
+      editJournalPiece(day,"deco_"+crypto.randomUUID(),{size:36,angle:-6},null,images,paper);
+    } catch(err) {
+      status.textContent=err.message || "没能打开照片，请换一张试试。";
+    } finally {album.disabled=false;}
+  };
+  form.querySelector("[data-write-ink]").onclick=()=>{
+    dialog.close();
+    const piece={size:21,angle:-4,color:"cocoa",text:""};
+    editJournalPiece(day,"ink_"+crypto.randomUUID(),piece,null,null,paper);
+  };
   let replace=false;
   for(const b of form.querySelectorAll("[data-picker]")) b.onclick=()=>{
     replace=b.dataset.picker==="replace";
+    form.querySelector(".decor-create").hidden=replace;
     for(const t of form.querySelectorAll("[data-picker]")) t.setAttribute("aria-pressed",String(t===b));
     for(const t of form.querySelectorAll("[data-pose]")) t.setAttribute("aria-pressed",String(replace && t.dataset.pose===pose));
     form.querySelector("[data-auto-pose]").hidden=!replace || !db.days[day]?.luoboSticker;
@@ -607,7 +652,7 @@ function editLuoboSticker(day,paper) {
     delete d.journalLayout;
   }));
   // Overlapping pieces can also be selected independently from the album.
-  const pasted=placedLuobos(db.days[day]);
+  const pasted=placedJournalPieces(db.days[day]);
   if (pasted?.length) {
     const list=document.createElement("details");
     list.className="luobo-pasted";
@@ -615,10 +660,17 @@ function editLuoboSticker(day,paper) {
     pasted.forEach(([id,piece],index)=>{
       const btn=document.createElement("button");
       btn.type="button";
-      btn.innerHTML='<img alt="" src="'+luoboSrc(piece.pose)+'"><span>'+(index+1)+' · '+luoboPoses[piece.pose]+'</span>';
+      const source=paper.querySelector('[data-piece="'+id+'"] img')?.src;
+      if(source) {
+        const img=new Image();
+        img.alt="";img.src=source;btn.append(img);
+      }
+      const label=document.createElement("span");
+      label.textContent=(index+1)+" · "+(piece.text || luoboPoses[piece.pose] || "相册贴纸");
+      btn.append(label);
       btn.onclick=()=>{
         form.closest("dialog").close();
-        adjustLuobo(day,id,piece);
+        editJournalPiece(day,id,piece,source);
       };
       list.lastElementChild.append(btn);
     });
@@ -633,7 +685,9 @@ function editLuoboSticker(day,paper) {
     if (!replace) {
       if (!id || !paper.isConnected) return;
       const field="luobo_"+crypto.randomUUID();
-      const piece=newLuoboPiece(paper,id);
+      const size=paper.querySelectorAll(".journal-tile").length>=2?22:26;
+      const angle=[-9,8,-4,12][paper.querySelectorAll(".luobo-piece").length%4];
+      const piece={pose:id,size,angle,...journalSpot(paper,size)};
       sheetSave(form,day,d=>{d[field]=piece;});
     } else sheetSave(form,day,d=>{if(id) d.luoboSticker=id; else delete d.luoboSticker;});
   });
@@ -649,41 +703,55 @@ function validLuoboPiece(value) {
     within(value.x,0,1000) && within(value.y,0,1000) &&
     within(value.size,16,38) && within(value.angle,-30,30);
 }
-function placedLuobos(record) {
-  return Object.entries(record||{}).filter(([id,piece])=>luoboField.test(id) && validLuoboPiece(piece));
+const decorPhotoField=/^deco_[A-Za-z0-9_-]{8,64}$/;
+const decorTextField=/^ink_[A-Za-z0-9_-]{8,64}$/;
+function validDecoration(id,piece) {
+  const within=(n,min,max)=>Number.isInteger(n) && n>=min && n<=max;
+  if(!piece || typeof piece!=="object" || Array.isArray(piece) ||
+      !within(piece.x,0,1000) || !within(piece.y,0,1000)) return false;
+  const count=Object.keys(piece).length;
+  if(decorPhotoField.test(id)) return count===4 && within(piece.size,16,60) && within(piece.angle,-30,30);
+  return decorTextField.test(id) && count===6 && within(piece.size,14,32) && within(piece.angle,-15,15) &&
+    ["cocoa","rose","blue","leaf"].includes(piece.color) && typeof piece.text==="string" &&
+    !!piece.text.trim() && piece.text.length<=60 && piece.text.split(/\r\n?|\n/).length<=4;
+}
+function validJournalPiece(id,piece) {
+  return luoboField.test(id) ? validLuoboPiece(piece) : validDecoration(id,piece);
+}
+function placedJournalPieces(record) {
+  return Object.entries(record||{}).filter(([id,piece])=>validJournalPiece(id,piece));
 }
 function luoboCoordinate(value) { return Math.round(Math.max(0,Math.min(1000,value))); }
 
-function newLuoboPiece(paper,pose) {
+function journalSpot(paper,size,ink) {
   const area=paper.querySelector(".luobo-layer").getBoundingClientRect();
   const taken=Array.from(paper.querySelectorAll(
-    ".luobo-piece,.journal-character,.journal-dateline,.journal-weather,.journal-weekday,.journal-tile,.journal-note,.journal-checks,.journal-memo"
-  ),node=>({rect:node.getBoundingClientRect(), priority:node.matches(".journal-weather,.journal-dateline,.journal-weekday")?100:1}));
-  const size=paper.querySelectorAll(".journal-tile").length>=2?22:26;
-  const side=area.width*size/100;
+    ".luobo-piece,[data-move-id]"
+  ),node=>({rect:node.getBoundingClientRect(), priority:node.matches(".journal-day-meta,.journal-dateline")?100:1}));
+  const width=ink ? Math.min(area.width*.76,Math.max(44,ink.offsetWidth+4)) : area.width*size/100;
+  const height=ink ? Math.max(44,ink.offsetHeight+4) : width;
   const count=paper.querySelectorAll(".luobo-piece").length;
   // Prefer a visible gap between the user's photos and handwriting.
   let best=Infinity, spot;
   const heights=count%2 ? [95,360,590,925,780,210] : [780,560,215,90,385,940];
   const columns=count%2 ? [945,655,65,450,260,1000] : [75,895,485,270,680,1000];
   for(const y of heights) for(const x of columns) {
-    const left=area.left+(area.width-side)*x/1000, top=area.top+(area.height-side)*y/1000;
-    let cost=top+side>innerHeight-76 || top<0 ? side*side : 0;
+    const left=area.left+(area.width-width)*x/1000, top=area.top+(area.height-height)*y/1000;
+    let cost=top+height>innerHeight-76 || top<0 ? width*height : 0;
     for(const {rect:r,priority} of taken) {
-      const w=Math.max(0,Math.min(r.right+6,left+side)-Math.max(r.left-6,left));
-      const h=Math.max(0,Math.min(r.bottom+6,top+side)-Math.max(r.top-6,top));
+      const w=Math.max(0,Math.min(r.right+6,left+width)-Math.max(r.left-6,left));
+      const h=Math.max(0,Math.min(r.bottom+6,top+height)-Math.max(r.top-6,top));
       cost+=w*h*priority;
     }
     if(cost<best) { best=cost; spot={x,y}; }
   }
-  const angle=[-9,8,-4,12][count%4];
-  return {pose,...spot,size,angle};
+  return spot;
 }
 
-function moveLuobo(day,id,piece) {
+function moveJournalPiece(day,id,piece) {
   const record=db.days[day];
-  if(isFuture(day) || cloudMode && cloudState!=="ready" || !luoboField.test(id) ||
-     !validLuoboPiece(record?.[id]) || !validLuoboPiece(piece)) return false;
+  if(isFuture(day) || cloudMode && cloudState!=="ready" ||
+     !validJournalPiece(id,record?.[id]) || !validJournalPiece(id,piece)) return false;
   const previous=record[id];
   record[id]=piece;
   save();
@@ -694,15 +762,15 @@ function moveLuobo(day,id,piece) {
   }
   return true;
 }
-const stickerDragThreshold=5;
-function bindLuoboPiece(button,piece,commit,edit) {
+const journalDragThreshold=5;
+function bindJournalPiece(button,piece,commit,edit) {
   let drag=null, moved=false, frame=0;
   const layer=button.parentElement;
   function draw(value) {
     const x=value.x/10+"%",y=value.y/10+"%";
     button.style.left=x;
     button.style.top=y;
-    button.style.width=value.size+"%";
+    if(!button.classList.contains("decor-text")) button.style.width=value.size+"%";
     button.style.transform="translate(-"+x+",-"+y+")";
     button.firstChild.style.transform="rotate("+value.angle+"deg)";
   }
@@ -732,7 +800,7 @@ function bindLuoboPiece(button,piece,commit,edit) {
   };
   button.onpointermove=e=>{
     if(!drag || drag.id!==e.pointerId) return;
-    if(!moved && Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<stickerDragThreshold) return;
+    if(!moved && Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<journalDragThreshold) return;
     moved=true;
     drag.x=e.clientX; drag.y=e.clientY;
     button.classList.add("is-moving");
@@ -762,27 +830,115 @@ function bindLuoboPiece(button,piece,commit,edit) {
     if(commit(next)) {piece=next;draw(next);}
   };
 }
-function adjustLuobo(day,id,piece) {
-  if(!luoboField.test(id) || !validLuoboPiece(piece) || isFuture(day) || cloudMode && cloudState!=="ready") return;
-  const form=nutritionSheet(luoboPoses[piece.pose],`
-    <div class="luobo-sample"><img alt="" src="${luoboSrc(piece.pose)}"></div>
-    <label>大小<input type="range" name="size" min="16" max="38" value="${piece.size}"></label>
-    <label>旋转<input type="range" name="angle" min="-30" max="30" value="${piece.angle}"></label>
-    <div class="luobo-actions"><button type="button" data-remove-piece>移除这张</button>
-    <button class="food-confirm" type="submit">贴好了</button></div>`);
+// Re-encode locally. Keep existing transparent cutouts intact and let the user
+// preview the uncut version before saving only their chosen image.
+async function prepareDecorPhoto(file) {
+  const source=await decodeMealPhoto(file);
+  const scaled=scenePhoto(source);
+  const original=await encodeSticker(scaled);
+  const pixels=scaled.getContext("2d").getImageData(0,0,scaled.width,scaled.height).data;
+  for(let i=3;i<pixels.length;i+=4) if(pixels[i]<240) return {original};
+  try {
+    const cut=await encodeSticker(await cutMealSticker(source));
+    return {original,cut};
+  } catch {return {original,uncut:true};}
+}
+
+function editJournalPiece(day,id,piece,source,images,paper) {
+  if(isFuture(day) || cloudMode && cloudState!=="ready") return;
+  const text=decorTextField.test(id), photo=decorPhotoField.test(id);
+  const existing=Object.hasOwn(db.days[day]||{},id);
+  if(existing ? !validJournalPiece(id,piece) : !text && !(photo && images)) return;
+  const title=text ? (existing?"编辑文字":"写文字") : photo ? "相册贴纸" : luoboPoses[piece.pose];
+  const limit=text ? 15 : 30;
+  const colors=[["cocoa","可可棕"],["rose","莓果红"],["blue","雾蓝"],["leaf","松叶绿"]];
+  const palette=colors.map(([color,name])=>
+    '<button type="button" data-ink="'+color+'" aria-label="'+name+'"></button>').join("");
+  const form=nutritionSheet(title,`
+    <div class="luobo-sample">${text?'<span class="journal-ink"></span>':'<img alt="贴纸预览">'}</div>
+    ${text?'<textarea name="words" maxlength="60" rows="2" aria-label="手账文字" placeholder="写下这一刻…" required></textarea>'+
+      '<div class="ink-palette" role="group" aria-label="文字颜色">'+palette+'</div>':""}
+    ${images?.cut?'<div class="luobo-tabs decor-choice"><button type="button" data-version="cut">自动抠图</button>'+
+      '<button type="button" data-version="original">保留背景</button></div>':""}
+    ${images?.uncut?'<p>没能分清主体和背景，已为你保留整张照片。</p>':""}
+    <label>大小<input type="range" name="size" min="${text?14:16}" max="${text?32:photo?60:38}" value="${piece.size}"></label>
+    <label>旋转<input type="range" name="angle" min="-${limit}" max="${limit}" value="${piece.angle}"></label>
+    <div class="luobo-actions">${existing?'<button type="button" data-remove-piece>移除这张</button>':""}
+    <button class="food-confirm" type="submit">${existing?"贴好了":"贴到手账"}</button></div>`);
   form.classList.add("luobo-adjust");
-  const preview=form.querySelector("img"), {size,angle}=form.elements;
-  form.oninput=()=>{
-    preview.style.width=size.value+"%";
+  const dialog=form.closest("dialog"),error=form.querySelector("[data-error]");
+  const preview=form.querySelector(".luobo-sample").firstElementChild;
+  const {size,angle,words}=form.elements;
+  let color=piece.color,version=images?.cut?"cut":"original",busy=false;
+  const urls={};
+  if(images) {
+    for(const key of ["cut","original"]) if(images[key]) urls[key]=URL.createObjectURL(images[key]);
+    dialog.addEventListener("close",()=>Object.values(urls).forEach(url=>URL.revokeObjectURL(url)),{once:true});
+  }
+  if(text) {
+    words.value=piece.text;
+    for(const b of form.querySelectorAll("[data-ink]")) {
+      b.onclick=()=>{color=b.dataset.ink;update();};
+    }
+  } else if(photo && !images && !source) {
+    preview.hidden=true;
+    error.textContent="暂时读不到这张贴纸，可关闭后重新打开手账。";
+  }
+  for(const b of form.querySelectorAll("[data-version]")) {
+    b.onclick=()=>{version=b.dataset.version;update();};
+  }
+  function update() {
+    if(text) {
+      preview.textContent=words.value || "写下这一刻…";
+      preview.dataset.ink=color;
+      preview.style.fontSize=size.value+"px";
+      for(const b of form.querySelectorAll("button[data-ink]")) b.setAttribute("aria-pressed",String(b.dataset.ink===color));
+    } else {
+      const src=images?urls[version]:photo?source:luoboSrc(piece.pose);
+      if(src && preview.getAttribute("src")!==src) preview.src=src;
+      preview.style.width=size.value+"%";
+      for(const b of form.querySelectorAll("[data-version]")) b.setAttribute("aria-pressed",String(b.dataset.version===version));
+    }
     preview.style.transform="rotate("+angle.value+"deg)";
-  };
-  form.oninput();
-  form.onsubmit=e=>{
-    e.preventDefault();
+  }
+  form.oninput=update;
+  update();
+  if(text && !existing) words.focus();
+  dialog.addEventListener("cancel",e=>{if(busy) e.preventDefault();});
+  async function commit(remove) {
+    if(busy || !dialog.open || isFuture(day) || cloudMode && cloudState!=="ready") return;
     const next={...piece,size:Number(size.value),angle:Number(angle.value)};
-    if(validLuoboPiece(next)) sheetSave(form,day,d=>{d[id]=next;});
-  };
-  form.querySelector("[data-remove-piece]").onclick=()=>sheetSave(form,day,d=>{delete d[id];});
+    if(text) Object.assign(next,{text:words.value.trim(),color});
+    if(!existing) Object.assign(next,journalSpot(paper,next.size,text && preview));
+    if(!remove && !validJournalPiece(id,next)) {
+      error.textContent=text?"请输入 1 到 4 行文字，最多 60 个字符。":"请检查贴纸大小和角度。";
+      return;
+    }
+    busy=true;
+    const account=cloudMode && cloudAccount();
+    const controls=Array.from(form.elements);
+    controls.forEach(el=>el.disabled=true);
+    error.textContent="";
+    try {
+      if(photo && (images || remove)) {
+        error.textContent=remove?"正在移除…":"正在保存…";
+        if(remove) await deleteMealSticker(day,id);
+        else await saveMealSticker(day,id,images[version]);
+        if(account) cloudCheck(account);
+        error.textContent="";
+      }
+      sheetSave(form,day,d=>{if(remove) delete d[id];else d[id]=next;});
+      if(images && dialog.open && !cloudMode && saveError) await deleteMealSticker(day,id);
+    } catch(err) {
+      error.textContent=err.message || "没有保存成功，请重试。";
+    } finally {
+      busy=false;
+      controls.forEach(el=>el.disabled=false);
+    }
+  }
+  form.onsubmit=e=>{e.preventDefault();commit(false);};
+  const remove=form.querySelector("[data-remove-piece]");
+  if(remove) remove.onclick=()=>commit(true);
 }
 
 function validJournalLayout(layout) {
@@ -790,7 +946,7 @@ function validJournalLayout(layout) {
   const seen=new Set();
   return layout.every(item=>{
     if(!item || typeof item!=="object" || Array.isArray(item) || Object.keys(item).length!==3 ||
-       typeof item.id!=="string" || !/^(date|weather|cat|note|(?:photo|memo|check|activity):[A-Za-z0-9_-]{1,110})$/.test(item.id) ||
+       typeof item.id!=="string" || !/^(date|weather|cat|note|(?:photo|caption|memo|check|activity):[A-Za-z0-9_-]{1,110})$/.test(item.id) ||
        seen.has(item.id) || ![item.x,item.y].every(n=>Number.isInteger(n) && n>=0 && n<=1000)) return false;
     seen.add(item.id);
     return true;
@@ -818,11 +974,17 @@ function bindJournalLayout(paper,layer,initial,commit,activate) {
   function bounds(el) {
     el.style.translate="";
     const box=el.getBoundingClientRect(), area=layer.getBoundingClientRect();
-    return {dx:box.left-area.left,dy:box.top-area.top,
+    // A caption lives in its rotated photo button until moved. Convert the
+    // page displacement back to the button's axes to keep it under the finger.
+    const inverse=el.matches(".journal-item-name")
+      ? new DOMMatrix(getComputedStyle(el.parentElement).transform).inverse() : null;
+    return {inverse,dx:box.left-area.left,dy:box.top-area.top,
       width:Math.max(0,area.width-box.width),height:Math.max(0,area.height-box.height)};
   }
   function draw(el,b,pos) {
-    el.style.translate=(b.width*pos.x/1000-b.dx)+"px "+(b.height*pos.y/1000-b.dy)+"px";
+    const delta={x:b.width*pos.x/1000-b.dx,y:b.height*pos.y/1000-b.dy};
+    const {x,y}=b.inverse ? b.inverse.transformPoint(delta) : delta;
+    el.style.translate=x+"px "+y+"px";
   }
   function restore() {
     if(!paper.isConnected || drag?.active) return;
@@ -837,26 +999,6 @@ function bindJournalLayout(paper,layer,initial,commit,activate) {
     const next=saved.filter(item=>item.id!==pos.id).concat(pos);
     if(commit(next)) saved=next;
   }
-  // Keep a smaller piece grabbable when a wide note lands on top of it.
-  // Partial overlap is part of the collage. Only nudge near-total covers.
-  function settlePosition(d) {
-    const pos=position(d),area=layer.getBoundingClientRect();
-    const others=pieces.filter(el=>el!==d.el).map(el=>el.getBoundingClientRect());
-    const x=area.left+d.b.width*pos.x/1000, y=area.top+d.b.height*pos.y/1000;
-    const {width,height}=d.el.getBoundingClientRect();
-    for(let step=0;step<=10;step++) {
-      const left=x+(area.left+d.originX-x)*step/10;
-      const top=y+(area.top+d.originY-y)*step/10;
-      const covered=others.some(r=>{
-        const w=Math.max(0,Math.min(r.right,left+width)-Math.max(r.left,left));
-        const h=Math.max(0,Math.min(r.bottom,top+height)-Math.max(r.top,top));
-        return w*h>r.width*r.height*.55;
-      });
-      if(!covered) return {id:pos.id,x:luoboCoordinate((left-area.left)*1000/Math.max(1,d.b.width)),
-        y:luoboCoordinate((top-area.top)*1000/Math.max(1,d.b.height))};
-    }
-    return pos;
-  }
   function position(d) {
     const area=layer.getBoundingClientRect();
     return {id:d.el.dataset.moveId,
@@ -870,14 +1012,16 @@ function bindJournalLayout(paper,layer,initial,commit,activate) {
     const dy=drag.y>bottom-36 && area.bottom>bottom ? 6 : drag.y<64 && area.top<0 ? -6 : 0;
     if(dy) window.scrollBy(0,dy);
     draw(drag.el,drag.b,position(drag));
+    if(drag.caption) draw(drag.caption,bounds(drag.caption),drag.captionPos);
     if(dy) frame=requestAnimationFrame(track);
   }
   function lift(d) {
-    if(d!==drag) return false;
     if(!paper.isConnected || !activate()) {stop(false);return false;}
-    const box=d.el.getBoundingClientRect(),area=layer.getBoundingClientRect();
+    const box=d.el.getBoundingClientRect();
     d.active=true;
-    d.originX=box.left-area.left;d.originY=box.top-area.top;
+    // A caption follows its photo only until it has its own saved position.
+    d.caption=d.el.querySelector(".journal-item-name.placed");
+    if(d.caption) d.captionPos=saved.find(p=>p.id===d.caption.dataset.moveId);
     d.grabX=d.x-box.left;d.grabY=d.y-box.top;
     d.b=bounds(d.el);
     draw(d.el,d.b,position(d));
@@ -890,47 +1034,38 @@ function bindJournalLayout(paper,layer,initial,commit,activate) {
     suppress=false;
     const el=e.target.closest("[data-move-id]");
     if(!el || paper.inert) return;
-    const d=drag={el,id,x:p.clientX,y:p.clientY,sticker:el.matches(".journal-sticker")};
-    if(!d.sticker) d.timer=setTimeout(()=>lift(d),350);
+    drag={el,id,x:p.clientX,y:p.clientY};
   }
   function move(e,p) {
     if(!drag) return;
     if(!drag.active) {
       const distance=Math.hypot(p.clientX-drag.x,p.clientY-drag.y);
-      if(!drag.sticker) {
-        // Text still lets a quick swipe scroll or turn the page.
-        if(distance>8) stop(false);
-        return;
-      }
-      if(distance<stickerDragThreshold || !lift(drag)) return;
+      if(distance<journalDragThreshold || !lift(drag)) return;
     }
     if(e.cancelable) e.preventDefault();
     e.stopPropagation();
-    drag.moved=true;
     drag.x=p.clientX;drag.y=p.clientY;
     if(!frame) frame=requestAnimationFrame(track);
   }
   function stop(save,e,p) {
     if(!drag) return;
     const d=drag;drag=null;
-    clearTimeout(d.timer);
     cancelAnimationFrame(frame);frame=0;
     if(!d.active) return;
     if(e?.cancelable) e.preventDefault();
     e?.stopPropagation();
     d.el.classList.remove("lifting");
-    if(save && d.moved && paper.isConnected) {
+    if(save && paper.isConnected) {
       if(p) {d.x=p.clientX;d.y=p.clientY;}
-      storePosition(d.sticker ? position(d) : settlePosition(d));
+      storePosition(position(d));
     }
     restore();
   }
-  // Stickers capture the pointer just like added Luobo pieces. Keep cancelable
-  // touch events for long-press text on iOS and for touch-only browsers.
+  // Use the same pointer gesture for every item, including nested labels.
+  // A second finger cancels the drag rather than committing a stray position.
   paper.addEventListener("touchstart",e=>{
     if(e.touches.length!==1) {stop(false);return;}
-    if(window.PointerEvent && e.target.closest(".journal-sticker")) return;
-    start(e,e.touches[0],"touch");
+    if(!window.PointerEvent) start(e,e.touches[0],"touch");
   },{passive:true});
   paper.addEventListener("touchmove",e=>{
     if(e.touches.length!==1) return stop(false);
@@ -940,7 +1075,6 @@ function bindJournalLayout(paper,layer,initial,commit,activate) {
   paper.addEventListener("touchcancel",()=>stop(false));
   paper.addEventListener("pointerdown",e=>{
     if(!e.isPrimary || e.button!==0) return;
-    if(e.pointerType==="touch" && !e.target.closest(".journal-sticker")) return;
     start(e,e,e.pointerId);
     if(drag?.id===e.pointerId) e.target.setPointerCapture(e.pointerId);
   });
@@ -955,14 +1089,14 @@ function bindJournalLayout(paper,layer,initial,commit,activate) {
   const observer=new ResizeObserver(restore);
   observer.observe(paper);
   for(const el of pieces) {
-    if(el.matches(".journal-character, .journal-tile")) el.classList.add("journal-sticker");
     observer.observe(el);
-    for(const img of el.querySelectorAll("img")) img.draggable=false;
+    for(const child of el.querySelectorAll("img,a")) child.draggable=false;
     if(!el.matches("button") && !el.querySelector("a,button")) el.tabIndex=0;
     el.addEventListener("keydown",e=>{
       const step={ArrowUp:[0,-12],ArrowDown:[0,12],ArrowLeft:[-12,0],ArrowRight:[12,0]}[e.key];
       if(!step || drag || !activate()) return;
       e.preventDefault();
+      e.stopPropagation();
       const r=el.getBoundingClientRect(),b=bounds(el);
       storePosition(position({el,b,x:r.left+step[0],y:r.top+step[1],grabX:0,grabY:0}));
       restore();
