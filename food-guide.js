@@ -246,11 +246,13 @@ function mealWaterDraft(day,meal) {
   const chosen=app.querySelector('.focus-card [data-with-water][aria-pressed="true"]');
   return chosen && chosen.dataset.field===meal && day===selected ? 250 : 0;
 }
+const quickWaterMl=250;
 function fluidPanel(day) {
   const {total,goal}=fluidState(day);
   return '<div class="fluid-panel"><button data-food="water" aria-label="今日饮用量 '+fluidText(total,goal)+'，查看明细和目标">'+
     '<svg aria-hidden="true" viewBox="0 0 20 24" width="16" height="20"><path d="M10 2C8 6 2 11 2 15a8 8 0 0 0 16 0c0-4-6-9-8-13Z" fill="#bce3f3" stroke="#46788d" stroke-width="1.5"/><path d="M6 15q0 3 3 4" stroke="white" stroke-linecap="round" stroke-width="2" fill="none"/></svg>'+
-    '饮用量 '+fluidText(total,goal)+' ›</button><button data-food="cup" aria-label="另记一杯白水 250 毫升">餐外＋250 mL</button></div>';
+    '<span>饮用量 <span class="fluid-amount">'+fluidText(total,goal)+' ›</span></span></button>'+
+    '<button data-food="cup" aria-label="喝了一杯，记录白水 '+quickWaterMl+' 毫升"><span>喝了一杯</span><small>'+quickWaterMl+' mL</small></button></div>';
 }
 function mealDrinkLine(meal,data) {
   const total=mealFluid(data,"eat_"+meal);
@@ -270,7 +272,7 @@ function mealDrinkEditor() {
 function quickWater(day) {
   const key="water_"+crypto.randomUUID();
   const rec=ensure(day);
-  rec[key]=250; save();
+  rec[key]=quickWaterMl; save();
   if(!cloudMode && saveError) {delete rec[key];bookNotice="未能保存饮水记录，请检查设备空间。";}
   renderBook(true);
 }
