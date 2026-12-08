@@ -44,3 +44,27 @@ test("sticker rotation is stable and only local approved artwork can be rendered
   assert.equal(ctx.luoboForDay("2026-12-20"),ctx.luoboForDay("2026-12-20"));
   assert.notEqual(ctx.luoboForDay("2026-12-20"),ctx.luoboForDay("2026-12-21"));
 });
+
+test("the three main tabs keep weekly trends and weight inside My",()=>{
+  const ui=vm.createContext({location:{origin:"https://example.test"},closePlanEditor(){}});
+  vm.runInContext(src("review.js"),ui);
+  vm.runInContext(src("book-ui.js"),ui);
+  ui.renderBook=()=>{};
+  const checkNav=active=>{
+    const nav=ui.bookNav();
+    assert.deepEqual([...nav.matchAll(/data-tab="([^"]+)"/g)].map(m=>m[1]),["today","journal","profile"]);
+    assert.deepEqual([...nav.matchAll(/data-tab="([^"]+)" aria-current="page"/g)].map(m=>m[1]),[active]);
+  };
+  checkNav("today");
+  ui.handleBookAction({dataset:{act:"tab",tab:"profile"}});
+  for(const page of ["trends","weight"]) {
+    assert.match(ui.profileReviewLinks(),new RegExp('data-act="review-'+page+'"'));
+    ui.handleBookAction({dataset:{act:"review-"+page}});
+    assert.equal(ui.bookTab,page);
+    checkNav("profile");
+    ui.handleBookAction({dataset:{act:"tab",tab:"profile"}});
+    assert.equal(ui.bookTab,"profile");
+  }
+  ui.handleBookAction({dataset:{act:"tab",tab:"journal"}});
+  checkNav("journal");
+});

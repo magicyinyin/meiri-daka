@@ -1,12 +1,21 @@
 // Weights stay on the profile subpage. They never populate setup or diary text.
 let weightRange=30, reviewDay="";
-function weightLink() {
-  return `<button class="scale-entry" data-act="review-weight">
+function profileReviewLinks() {
+  return `<section class="profile-reviews" aria-label="记录与回顾">
+    <button type="button" class="review-entry scale-entry" data-act="review-weight">
     <svg width="48" height="48" viewBox="0 0 48 48" fill="none" stroke="#71445a" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true">
       <rect x="4" y="5" width="40" height="38" rx="11" fill="#f9cecf"/>
       <path d="M11 15Q24 5 37 15L32 25Q24 20 16 25Z" fill="#fffdfa"/><path d="M24 22L28 14" stroke-linecap="round"/>
       <path d="M13 32h4m14 0h4M21 33q3 4 6 0" stroke-linecap="round"/>
-    </svg><span><b>体重记录</b><small>记体重 · 看曲线 · 设目标</small></span><span class="scale-open">打开</span></button>`;
+    </svg><span><b>体重记录</b><small>记体重 · 看曲线 · 设目标</small></span><span class="review-open">打开</span></button>
+    <button type="button" class="review-entry trend-entry" data-act="review-trends">
+      <svg width="48" height="48" viewBox="0 0 48 48" fill="none" stroke="var(--done-ink)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <rect x="4" y="5" width="40" height="38" rx="10" fill="#dfedca"/>
+        <path d="M12 14v20h24M16 27l6-7 6 4 7-10"/>
+        <circle cx="35" cy="14" r="2.5" fill="#fffdfa"/>
+      </svg><span><b>趋势</b><small>每周回顾 · 饮食、饮水和运动</small></span><span class="review-open">打开</span>
+    </button>
+  </section>`;
 }
 function recordedWeight(x) { return Number.isInteger(x) && x>0 && x<=5000; }
 function kg(x) { return (Math.round(x)/10).toFixed(1); }
@@ -162,7 +171,8 @@ function weekPage() {
   if(active.activity) lines.push("饭后活动 "+active.activity+" 次");
   if(active.sessions) lines.push("居家运动 "+active.sessions+" 次");
   return `<main class="book-main review-main">
-    <div class="review-head"><h1 class="book-heading">每周回顾</h1>${!current?'<button data-act="review-now">回到本周</button>':""}</div>
+    <header class="review-head"><h1 class="book-heading">每周回顾</h1><button data-act="tab" data-tab="profile">返回我的</button></header>
+    ${current?"":'<button class="week-now" data-act="review-now">回到本周</button>'}
     <div class="week-range"><button data-act="review-prev">上周</button><b>${dateLabel} – ${formatMD(last)}</b><button data-act="review-next" ${current?"disabled":""}>下周</button></div>
     <section class="week-paper">
       <div class="week-top"><div><h2>${current?"这一周的我":"那一周的我"}</h2><p>${highlight}</p></div><img alt="" src="${s.exercise>=2?STICKERS.yay:STICKERS.move}"></div>
@@ -177,8 +187,11 @@ function weekPage() {
 }
 function handleReview(el) {
   const action=el.dataset.act;
-  if(action==="review-weight") {
-    closePlanEditor(); bookTab="weight"; bookNotice=""; weightRange=30;
+  if(action==="review-weight" || action==="review-trends") {
+    closePlanEditor();
+    bookNotice="";
+    if(action==="review-weight") { bookTab="weight"; weightRange=30; }
+    else { bookTab="trends"; reviewDay=""; }
     renderBook(false); return;
   }
   if(action==="review-measure" || action==="review-goal") {

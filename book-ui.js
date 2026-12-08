@@ -13,15 +13,15 @@ var bookNotice = "";
 var bookIcons = {
   today: '<rect x="3.5" y="4" width="17" height="17" rx="4"/><path d="M8 2.5v3m8-3v3M7 10h10m-9 5 2 2 5-5"/>',
   journal: '<path d="M3 5c4-1.3 6-.8 9 1.3 3-2.1 5-2.6 9-1.3v14c-4-1.1-6-.6-9 1.5C9 18.4 7 17.9 3 19zM12 6.3v14"/>',
-  trends: '<path d="M3 4v15a2 2 0 0 0 2 2h16M6.5 14.5l4-5 4 2.5 5-7"/><circle cx="19.5" cy="5" r="1.7" fill="currentColor"/>',
   profile: '<circle cx="12" cy="8" r="3.7"/><path d="M4.5 20c.5-4.3 3-6.3 7.5-6.3s7 2 7.5 6.3"/>'
 };
 
 function bookNav() {
-  var labels = {today:"今天", journal:"手账", trends:"趋势", profile:"我的"};
+  var labels = {today:"今天", journal:"手账", profile:"我的"};
+  var active = bookTab === "weight" || bookTab === "trends" ? "profile" : bookTab;
   return '<nav class="book-nav" aria-label="主导航">' + Object.keys(labels).map(function (key) {
     return '<button type="button" data-act="tab" data-tab="' + key + '"' +
-      (key === (bookTab==="weight"?"profile":bookTab) ? ' aria-current="page"' : '') + '><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+      (key === active ? ' aria-current="page"' : '') + '><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
       bookIcons[key] + '</svg><span>' + labels[key] + '</span></button>';
   }).join("") + '</nav>';
 }
@@ -69,7 +69,7 @@ function bookProfile() {
     '<label class="book-button backup-picker">导入本机手账<input type="file" data-book-import accept=".daka"></label>' :
     '<p class="book-sub">备份包含体重、饮食、计划、备忘和贴纸，请妥善保管。你可以自行导入登录后的手账。</p>' +
     '<button class="book-button" data-act="book-export">导出本机手账</button>';
-  return '<main class="book-main"><div class="review-head"><h1 class="book-heading">我的</h1><span class="review-brand"><img src="assets/diary/luobo-180-v2.png" alt="" width="32" height="32">一口一页</span></div>' + weightLink() + '<section class="account-card profile-options">' + login +
+  return '<main class="book-main"><div class="review-head"><h1 class="book-heading">我的</h1><span class="review-brand"><img src="assets/diary/luobo-180-v2.png" alt="" width="32" height="32">一口一页</span></div>' + profileReviewLinks() + '<section class="account-card profile-options">' + login +
     '<button class="book-button" data-act="choose-diet">饮食目标与模板 · '+dietModes[dietMode(todayKey())][0]+'</button>' +
     (dietMode(todayKey())==="regular" ? "" : '<button type="button" class="book-button" data-food="goal">每日热量目标 · ' + (energyGoal(todayKey()) || '估算') + '</button>') +
     '<p class="book-notice" role="status" data-cloud-status></p></section>' + planEditorSection() +
@@ -243,7 +243,6 @@ function handleBookAction(el) {
     if (action === "tab") {
       if (!Object.hasOwn(bookIcons, el.dataset.tab)) return true;
       if (bookTab !== el.dataset.tab) closePlanEditor();
-      if (el.dataset.tab==="trends" && bookTab!=="trends") reviewDay="";
       bookTab = el.dataset.tab;
     } else bookMode = el.dataset.mode === "memos" ? "memos" : "days";
     bookNotice = "";

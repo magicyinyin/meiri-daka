@@ -1,17 +1,22 @@
 /* Small personal records and the weekly habit review use the diary's paper and ink. */
-.scale-entry,.review-main button {font:inherit;color:inherit;cursor:pointer;background:none;border:0;min-height:44px;padding:0}
-.scale-entry,.review-head,.scale-read,.week-range,.week-top {display:flex;align-items:center;justify-content:space-between;gap:10px}
-.scale-entry {width:100%;padding:15px 16px;border:1px solid #e6cdd7;background:#fff8f6;border-radius:21px 21px 13px 13px;text-align:left;color:var(--ink)}
-.scale-entry svg {transform:rotate(-7deg);flex:none}
-.scale-entry>span:first-of-type {flex:1}
-.scale-entry b,.review-main h2 {font:400 1.3rem/1.45 var(--diary-hand)}
-.scale-entry small,.scale-note,.scale-stats small,.scale-read small {display:block;color:var(--muted);font-size:.875rem;line-height:1.6}
-.scale-open,.review-head button,.week-range button {color:var(--accent-ink);font-size:.94rem}
+.review-entry,.review-main button {font:inherit;color:inherit;cursor:pointer;background:none;border:0;min-height:44px;padding:0}
+.review-entry,.review-head,.scale-read,.week-range,.week-top {display:flex;align-items:center;justify-content:space-between;gap:10px}
+.profile-reviews {border:1px solid var(--line);background:var(--book-paper);border-radius:21px 21px 13px 13px;padding:0 15px}
+.review-entry {width:100%;padding:12px 0;text-align:left;color:var(--ink)}
+.review-entry+.review-entry {border-top:1px dashed var(--line)}
+.review-entry:active {background:var(--field)}
+.review-entry.trend-entry svg {transform:rotate(5deg)}
+.review-main .week-now {display:block;margin:-6px 0 2px auto;color:var(--accent-ink);font-size:.94rem}
+.review-entry svg {transform:rotate(-7deg);flex:none}
+.review-entry>span:first-of-type {flex:1}
+.review-entry b,.review-main h2 {font:400 1.3rem/1.45 var(--diary-hand)}
+.review-entry small,.scale-note,.scale-stats small,.scale-read small {display:block;color:var(--muted);font-size:.875rem;line-height:1.6}
+.review-open,.review-head button,.week-range button {color:var(--accent-ink);font-size:.94rem}
 .review-head {margin-bottom:10px}
 .review-head .book-heading,.review-main h2 {margin:0}
 .review-head button {padding:6px 9px}
 .review-main button:disabled {cursor:default;opacity:.4}
-.review-main button:focus-visible,.scale-entry:focus-visible {outline:3px solid #99576d;outline-offset:2px}
+.review-main button:focus-visible,.review-entry:focus-visible {outline:3px solid #99576d;outline-offset:2px}
 .review-main button:active:not(:disabled) {filter:brightness(.93)}
 .week-paper,.scale-paper {border:1px solid #e8dcdc;background:#fffdf9;border-radius:24px 24px 9px 20px;padding:18px 16px 13px;box-shadow:2px 4px 0 var(--line);margin-bottom:18px}
 .scale-paper {background:linear-gradient(162deg,#fff2f0,transparent 32%),#fffdfb}
@@ -72,7 +77,8 @@
   .week-nums b,.week-range b {font-size:1rem}
   .week-grid {grid-template-columns:3rem repeat(7,minmax(0,1fr))}
   .scale-stats>*,.scale-stats button {font-size:.9rem}
-  .scale-entry {gap:7px;padding-inline:11px}
+  .profile-reviews {padding-inline:11px}
+  .review-entry {gap:7px}
   .scale-read strong {font-size:1.65rem}
 }
 .review-brand,.login-motto {color:#865065;font:400 1.08rem/1.5 var(--diary-hand)}
