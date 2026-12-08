@@ -285,3 +285,37 @@ test("drinks stay linked to meals, independent cups sync, older records still wo
   assert.equal((await patch(cup,null)).status,200);
   assert.deepEqual((await read(call("b","/api/book"))).days,{});
 });
+
+test("weight is optional, scoped to an account, validated, and independently editable", async()=>{
+  const {call}=session();
+  const write=(field,value,date=day)=>call("a","/api/book","PATCH",changes(date,field,value));
+  const list=async()=> (await read(call("a","/api/book"))).days[day];
+  assert.equal((await write("weight10",569)).status,200);
+  assert.equal((await write("weightGoal10",550)).status,200);
+  assert.equal((await write("breakfastDone",true)).status,200);
+  assert.equal((await write("weight10",568)).status,200);
+  for(const value of [0,-10,52.3,"516",5001,true,{}]) assert.equal((await write("weight10",value)).status,400);
+  assert.equal((await write("weightGoal10",510.5)).status,400);
+  assert.equal((await write("weight10",543,"2999-01-01")).status,400);
+  assert.deepEqual(await list(),{weight10:568,weightGoal10:550,breakfastDone:true});
+  assert.deepEqual((await read(call("b","/api/book"))).days,{});
+  assert.equal((await write("weight10",null)).status,200);
+  assert.equal((await write("weightGoal10",0)).status,200);
+  assert.deepEqual(await list(),{weightGoal10:0,breakfastDone:true});
+});
+
+test("a diary mascot is independent of meal photos and cannot contain an arbitrary URL",async()=>{
+  const {call}=session();
+  const pick=value=>call("a","/api/book","PATCH",changes(day,"luoboSticker",value));
+  assert.equal((await pick("sketch-tilt")).status,200);
+  assert.equal((await pick("sleep")).status,200);
+  for(const bad of ["../",42,"https://example.org/private.jpg",["tilt"],"constructor"]) {
+    assert.equal((await pick(bad)).status,400);
+  }
+  const book=await read(call("a","/api/book"));
+  assert.deepEqual(book.days[day],{luoboSticker:"sleep"});
+  assert.deepEqual(book.photos,{});
+  assert.deepEqual((await read(call("b","/api/book"))).days,{});
+  assert.equal((await pick(null)).status,200);
+  assert.ok(!(await read(call("a","/api/book"))).days[day]?.luoboSticker);
+});

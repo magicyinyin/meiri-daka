@@ -39,6 +39,7 @@
     });
     Object.keys(handlers.weather || {}).forEach(itemsForDay);
     Object.keys(handlers.summaries || {}).forEach(itemsForDay);
+    (handlers.stickerDays || []).forEach(itemsForDay);
     if (handlers.today) itemsForDay(handlers.today);
     var records = entries.slice();
     Object.keys(memos).forEach(function (day) {
@@ -258,11 +259,17 @@
       dateHeading.append(date);
       var dateBox = element("div", "journal-date-box");
       dateBox.append(dateHeading, dayMeta);
-      var character = element("img", "journal-character");
-      character.src = cornflower ? "assets/diary/letter-bunny-v1.webp" : "assets/diary/berry-cat-v1.webp";
-      character.alt = "";
-      character.width = 148;
-      character.height = 100;
+      var pinned = handlers.stickerForDay?.(day);
+      var pose = validLuobo(pinned) ? pinned : luoboForDay(day);
+      var character = element("button", "journal-character");
+      character.type = "button";
+      character.setAttribute("aria-label", "更换萝卜贴纸，当前是" + luoboPoses[pose]);
+      character.dataset.luobo = pose;
+      var cat = element("img");
+      cat.src = luoboSrc(pose); cat.alt = "";
+      character.append(cat,element("span","","换贴纸"));
+      character.disabled = !handlers.onSticker || day > handlers.today;
+      character.onclick = function () { if (!fold) handlers.onSticker(day,pose); };
       title.append(dateBox, character);
       block.append(title);
 
@@ -321,7 +328,7 @@
       if (!noteText && !items.length && !checks.childElementCount && !summary) {
         block.classList.add("journal-unwritten");
         var blank = element("div", "journal-blank");
-        blank.append(element("p", "", "今天的纸页还是空的。"));
+        blank.append(element("p", "", validLuobo(pinned) ? "萝卜来这页坐了坐。" : "今天的纸页还是空的。"));
         if (day === handlers.today && handlers.onWrite) {
           var write = element("button", "journal-write", "写下第一件小事");
           write.type = "button";
@@ -531,3 +538,38 @@
       page.remove();
     };
   }
+
+// Date-stable, device-independent decoration. Saving a sticker never marks a task.
+const luoboPoses=Object.freeze({
+  tilt:"歪个头",bowl:"等开饭",sleep:"窝成团",lounge:"晒太阳",
+  drink:"偷喝一口",keys:"陪你上班",birthday:"过生日",peek:"探个头",
+  chin:"放空中",duvet:"再睡五分",hide:"捂住脸",walk:"来找你",
+  meal:"吃饭啦",move:"伸懒腰",prep:"装便当",yay:"好耶",
+  "sketch-bowl":"专属小碗","sketch-tilt":"听你说","sketch-sleep":"午后小憩","sketch-lounge":"搭着小爪"
+});
+function validLuobo(id) { return typeof id==="string" && Object.hasOwn(luoboPoses,id); }
+function luoboSrc(id) { return "assets/diary/luobo-"+(validLuobo(id)?id:"tilt")+"-v1.webp"; }
+function luoboForDay(day) {
+  const n=Math.floor(Date.parse(day+"T00:00:00Z")/86400000);
+  const everyday=["tilt","drink","lounge","bowl","keys","sleep","peek","chin","walk","hide","duvet","meal","move","prep","yay"];
+  return everyday[(n%everyday.length+everyday.length)%everyday.length];
+}
+function editLuoboSticker(day,pose) {
+  if(isFuture(day) || cloudMode && cloudState!=="ready") return;
+  const all=Object.keys(luoboPoses);
+  const groups=[["萝卜的日常",all.slice(0,12)],["打卡搭子",all.slice(12,16)],["彩铅原版",all.slice(16)]];
+  const tiles=groups.map(([name,ids])=>`<section><h3>${name}</h3><div class="luobo-grid">${ids.map(id=>
+    `<button type="button" data-pose="${id}" aria-pressed="${pose===id}"><img alt="" src="${luoboSrc(id)}"><span>${luoboPoses[id]}</span></button>`
+  ).join("")}</div></section>`).join("");
+  const form=nutritionSheet("萝卜贴纸册",`<div class="luobo-toolbar"><span>${formatMD(day)} · 点一张贴到这页</span>
+    <button type="button" data-auto-pose>恢复每日轮换</button></div>${tiles}`);
+  form.classList.add("luobo-picker");
+  form.onsubmit=e=>e.preventDefault();
+  form.addEventListener("click",event=>{
+    const choice=event.target.closest("[data-pose], [data-auto-pose]");
+    if(!choice) return;
+    const id=choice.dataset.pose;
+    if(id && !validLuobo(id)) return;
+    sheetSave(form,day,d=>{if(id) d.luoboSticker=id; else delete d.luoboSticker;});
+  });
+}

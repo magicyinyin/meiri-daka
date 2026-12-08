@@ -57,11 +57,11 @@
     const head = new Uint8Array(12);
     head.set(new TextEncoder().encode(BACKUP_MAGIC));
     new DataView(head.buffer).setUint32(8, manifest.length);
-    return new File([head, manifest].concat(blobs), "每日打卡-" + todayKey() + ".daka", {type:"application/octet-stream"});
+    return new File([head, manifest].concat(blobs), "一口一页-" + todayKey() + ".daka", {type:"application/octet-stream"});
   }
 
   function backupCheck(valid) {
-    if (!valid) throw new Error("无法读取备份，请选择完整的每日打卡 .daka 文件。");
+    if (!valid) throw new Error("无法读取备份，请选择完整的 .daka 手账文件。");
   }
 
   function backupChanges(days) {
@@ -85,6 +85,9 @@
           backupCheck(validDietPlan(value));
         } else if (field.startsWith("habit_") && Object.hasOwn(dietActions,field.slice(6))) {
           backupCheck(typeof value==="boolean");
+        } else if (field === "weight10" || field === "weightGoal10") {
+          backupCheck(!isFuture(day) && Number.isInteger(value) &&
+            (value >= 1 && value <= 5000 || field === "weightGoal10" && value === 0));
         } else if (field === "waterGoal") {
           backupCheck(Number.isInteger(value) && value>=0 && value<=10000);
         } else if (waterPattern.test(field)) {
@@ -100,6 +103,8 @@
             (value.kcal === null || Number.isInteger(value.kcal) && value.kcal >= 0 && value.kcal <= 20000) &&
             (!Object.hasOwn(value,"ml") || Number.isInteger(value.ml) && value.ml>=0 && value.ml<=10000) &&
             Object.keys(value).every(k=>["time","kind","name","kcal","ml"].includes(k)));
+        } else if (field === "luoboSticker") {
+          backupCheck(validLuobo(value) && !isFuture(day));
         } else if (field === "journalArrangement") {
           backupCheck(value === "cascade" || value === "fan");
         } else if (field === "weatherStamp") {
@@ -152,7 +157,8 @@
     const book = await readGuestBackup(file);
     cloudCheck(account);
     const summary = book.dayCount + " 天记录、" + book.plans.length + " 个计划版本和 " + book.photos.length + " 张贴纸";
-    if (!window.confirm("把备份中的" + summary + "补入账号「" + who + "」？已存在的内容以账号里的记录为准。")) {
+    const weightInfo = book.changes.some(c=>c.field==="weight10" || c.field==="weightGoal10") ? "（含体重信息）" : "";
+    if (!window.confirm("把备份中的" + summary + weightInfo + "补入账号「" + who + "」？已存在的内容以账号里的记录为准。")) {
       return {cancelled:true};
     }
     try {

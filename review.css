@@ -1,0 +1,90 @@
+/* Small personal records and the weekly habit review use the diary's paper and ink. */
+.scale-entry,.review-main button {font:inherit;color:inherit;cursor:pointer;background:none;border:0;min-height:44px;padding:0}
+.scale-entry,.review-head,.scale-read,.week-range,.week-top {display:flex;align-items:center;justify-content:space-between;gap:10px}
+.scale-entry {width:100%;padding:15px 16px;border:1px solid #e6cdd7;background:#fff8f6;border-radius:21px 21px 13px 13px;text-align:left;color:#59374e}
+.scale-entry svg {transform:rotate(-7deg);flex:none}
+.scale-entry>span:first-of-type {flex:1}
+.scale-entry b,.review-main h2 {font:400 1.3rem/1.45 var(--diary-hand)}
+.scale-entry small,.scale-note,.scale-stats small,.scale-read small {display:block;color:#766476;font-size:.875rem;line-height:1.6}
+.scale-open,.review-head button,.week-range button {color:#704a88;font-size:.94rem}
+.review-head {margin-bottom:10px}
+.review-head .book-heading,.review-main h2 {margin:0}
+.review-head button {padding:6px 9px}
+.review-main button:disabled {cursor:default;opacity:.4}
+.review-main button:focus-visible,.scale-entry:focus-visible {outline:3px solid #99576d;outline-offset:2px}
+.review-main button:active:not(:disabled) {filter:brightness(.93)}
+.week-paper,.scale-paper {border:1px solid #e8dcdc;background:#fffdf9;border-radius:24px 24px 9px 20px;padding:18px 16px 13px;box-shadow:2px 4px 0 #e8dfeb;margin-bottom:18px}
+.scale-paper {background:linear-gradient(162deg,#fff2f0,transparent 32%),#fffdfb}
+.scale-read {margin-bottom:13px}
+.scale-read strong {font:400 2rem/1.35 var(--diary-hand);color:#833b56;display:block}
+.scale-read em {font:500 1.04rem -apple-system,sans-serif}
+.review-main .scale-record {background:#94506b;color:#fff;border-radius:17px;font-weight:600;padding:8px 15px}
+.range-tabs {display:flex;border-radius:14px;padding:3px;background:#f4ecef}
+.range-tabs button {font-size:.94rem;flex:1;color:#7a5a68;border-radius:12px}
+.range-tabs button[aria-pressed=true] {background:#fff;color:#843955;font-weight:600;box-shadow:0 1px 3px #77324a20}
+.scale-plot {width:100%;display:block;font:13px -apple-system,sans-serif;fill:#766070;margin:10px auto 6px;overflow:visible}
+.scale-empty {display:flex;align-items:center;justify-content:center;gap:9px;min-height:158px}
+.scale-empty img {width:26%;max-width:100px;transform:rotate(-6deg)}
+.scale-empty p {margin:0;font:400 1.1rem/1.5 var(--diary-hand)}
+.scale-empty small {display:block;margin-top:4px;font:400 .875rem/1.6 -apple-system,sans-serif;color:#756075}
+.scale-note {margin:8px 0 12px}
+.scale-paper .scale-note {text-align:center}
+.scale-stats,.week-nums {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));text-align:center;align-items:center;padding:14px 0 3px;border-top:1px dashed #dfcdd6}
+.scale-stats>*,.week-nums>div {font-size:1rem;line-height:1.65;font-variant-numeric:tabular-nums}
+.scale-stats button,.scale-stats button small {color:#904364}
+.scale-stats button small {text-decoration:underline;text-underline-offset:3px}
+.scale-history {border-radius:18px;background:#fffdfb;padding:0 15px}
+.scale-history button {display:grid;grid-template-columns:1fr 1fr auto;align-items:center;text-align:left;width:100%;border-bottom:1px dashed #e8dce4;padding:13px 0;gap:7px;font-variant-numeric:tabular-nums}
+.scale-history button span:last-child {font-size:.9rem;color:#724b87}
+.scale-history summary {min-height:44px;line-height:44px;color:#704a88;cursor:pointer}
+.food-sheet [data-clear-mass] {color:#943953;width:100%;margin-top:4px}
+.week-range {margin:0 0 14px;gap:4px;text-align:center}
+.week-range b {font:400 1.12rem/1.4 var(--diary-hand)}
+.week-range button {min-width:46px}
+.week-paper {background:linear-gradient(166deg,#fff3db,transparent 29%),#fffefa;position:relative}
+.week-paper:before {content:"";position:absolute;top:-9px;right:15%;height:20px;width:65px;background:repeating-linear-gradient(90deg,#eec3ce99 0 7px,#fce0e4cc 7px 14px);transform:rotate(7deg)}
+.week-top img {width:28%;max-width:100px;transform:rotate(5deg)}
+.week-top h2 {font-size:1.55rem}
+.week-top p,.week-details p {font-size:.94rem;line-height:1.6;margin:5px 0;color:#66556a}
+.week-nums {margin:12px 0 16px;border-bottom:1px dashed #dfcdd6;padding:10px 0}
+.week-nums>div {color:#6e5968;font-size:.875rem}
+.week-nums b {display:block;font:400 clamp(1.14rem,5vw,1.4rem)/1.45 var(--diary-hand);color:#954359}
+.week-nums small {font-size:.875rem}
+.week-nums>div:nth-child(2) b {color:#326581}
+.week-nums>div:last-child b {color:#386552}
+.week-grid {display:grid;grid-template-columns:3.4rem repeat(7,minmax(0,1fr));text-align:center;background:repeating-linear-gradient(transparent 0 31px,#f5eef248 31px 32px)}
+.week-grid>*,.week-grid button {min-width:0;display:grid;grid-template-rows:24px 34px 34px 75px 32px 32px;align-items:center;justify-items:center;line-height:1.15;padding:6px 0;font-size:.93rem;border-radius:16px}
+.week-grid .week-key {color:#736370;font-size:.875rem;justify-items:start}
+.week-grid button[aria-pressed=true] {background:#f2eafa}
+.week-grid b {display:grid;place-items:center;width:29px;height:29px;border-radius:50%;font-weight:550}
+.week-grid button[aria-pressed=true] b {background:#71508e;color:white}
+.meal-marks {display:flex;gap:2px}
+.meal-marks i {height:6px;width:6px;background:#e9dfe2;border-radius:50%}
+.meal-marks .marked {background:#c06671}
+.water-bar {width:13px;height:60px;background:#edf4f7;border-radius:8px;display:flex;align-items:flex-end}
+.water-bar i {width:100%;background:#74b5ce;border-radius:8px}
+.activity-mark,.sport-mark {color:#386652;font-weight:600}
+.week-details {margin:12px 0 0;background:#f4f0f8;border-radius:14px;padding:12px 14px}
+.week-details b {font:400 1.05rem/1.4 var(--diary-hand);color:#664280}
+.week-details p {margin-bottom:0}
+@media (max-width:365px) {
+  .week-paper,.scale-paper {padding-inline:11px}
+  .week-nums b,.week-range b {font-size:1rem}
+  .week-grid {grid-template-columns:3rem repeat(7,minmax(0,1fr))}
+  .scale-stats>*,.scale-stats button {font-size:.9rem}
+  .scale-entry {gap:7px;padding-inline:11px}
+  .scale-read strong {font-size:1.65rem}
+}
+.review-brand,.login-motto {color:#865065;font:400 1.08rem/1.5 var(--diary-hand)}
+.review-brand {display:inline-flex;align-items:center;gap:7px;line-height:1.8}
+.review-brand img {border-radius:24%}
+.login-brand {padding-top:calc(11vh + env(safe-area-inset-top));text-align:center}
+.login-brand>img {border-radius:23%;box-shadow:0 5px 12px #83475d1f;margin-bottom:12px}
+.login-brand .cloud-gate {margin:30px 0;background:var(--book-paper);padding:23px 18px}
+.login-brand .book-actions {display:grid;gap:9px;margin-top:18px}
+.login-brand .book-button {display:grid;align-items:center;text-decoration:none}
+.login-brand h1.book-heading {font-size:2.1rem}
+.login-motto {margin:-6px 0 20px}
+.profile-options>.book-button {display:flex;align-items:center;justify-content:center;width:100%;margin-top:9px;text-decoration:none}
+.profile-options>.book-actions {margin-bottom:12px}
+.profile-options>.book-actions .book-button {flex:1 1 auto}

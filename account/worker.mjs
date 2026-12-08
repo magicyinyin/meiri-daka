@@ -49,6 +49,7 @@ function validExtra(item) {
   return allowedKeys(item, ["id","title","done"]) && shortText(item.id, 100) &&
     shortText(item.title, 80) && typeof item.done === "boolean";
 }
+const luoboIds = new Set(["bowl","tilt","sleep","lounge","drink","keys","birthday","peek","chin","duvet","hide","walk","meal","move","prep","yay","sketch-bowl","sketch-tilt","sketch-sleep","sketch-lounge"]);
 const dietActions = new Set(["water","pair","walk","color","fish","grain","egg","beans","lean","steam","sauce","light","greens","fruit","leaf"]);
 function validFieldChange(change) {
   if (!allowedKeys(change, ["day","field","value"]) || !validDay(change.day)) return false;
@@ -60,6 +61,12 @@ function validFieldChange(change) {
       Array.isArray(value.actions) && new Set(value.actions).size===value.actions.length && value.actions.every(id=>dietActions.has(id));
   }
   if (field.startsWith("habit_") && dietActions.has(field.slice(6))) return value === null || typeof value === "boolean";
+  // Optional values entered on the profile screen. Store tenths of a kg.
+  if (field === "weight10" || field === "weightGoal10") {
+    const today = new Date(Date.now()+8*3600000).toISOString().slice(0,10);
+    return value === null || change.day <= today && Number.isInteger(value) &&
+      (value >= 1 && value <= 5000 || field === "weightGoal10" && value === 0);
+  }
   if (field === "waterGoal") return value === null || Number.isInteger(value) && value >= 0 && value <= 10000;
   if (/^water_[A-Za-z0-9_-]{8,64}$/.test(field)) return value === null || Number.isInteger(value) && value > 0 && value <= 5000;
   if (field === "energyGoal") return value === null || value === 0 || Number.isInteger(value) && value >= 1200 && value <= 6000;
@@ -73,6 +80,8 @@ function validFieldChange(change) {
       ["早餐","午餐","晚餐","加餐","饮料","第一餐","第二餐"].includes(value.kind) && shortText(value.name,100) &&
       (value.kcal === null || Number.isInteger(value.kcal) && value.kcal >= 0 && value.kcal <= 20000);
   }
+  if (field === "luoboSticker") return value === null || luoboIds.has(value) &&
+    change.day <= new Date(Date.now()+8*3600000).toISOString().slice(0,10);
   if (field === "journalArrangement") return value === null || value === "cascade" || value === "fan";
   if (field === "weatherStamp") return value === null || (typeof value === "string" && /^[晴大部朗多云阴雾毛雨雪阵雷]+ · -?\d{1,2}°C$/.test(value) && value.length < 25);
   if (typeof field === "string" && field.startsWith("label_")) {

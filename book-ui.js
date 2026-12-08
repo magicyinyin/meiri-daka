@@ -13,14 +13,15 @@ var bookNotice = "";
 var bookIcons = {
   today: '<rect x="3.5" y="4" width="17" height="17" rx="4"/><path d="M8 2.5v3m8-3v3M7 10h10m-9 5 2 2 5-5"/>',
   journal: '<path d="M3 5c4-1.3 6-.8 9 1.3 3-2.1 5-2.6 9-1.3v14c-4-1.1-6-.6-9 1.5C9 18.4 7 17.9 3 19zM12 6.3v14"/>',
+  trends: '<path d="M3 4v15a2 2 0 0 0 2 2h16M6.5 14.5l4-5 4 2.5 5-7"/><circle cx="19.5" cy="5" r="1.7" fill="currentColor"/>',
   profile: '<circle cx="12" cy="8" r="3.7"/><path d="M4.5 20c.5-4.3 3-6.3 7.5-6.3s7 2 7.5 6.3"/>'
 };
 
 function bookNav() {
-  var labels = {today:"今天", journal:"手账", profile:"我的"};
+  var labels = {today:"今天", journal:"手账", trends:"趋势", profile:"我的"};
   return '<nav class="book-nav" aria-label="主导航">' + Object.keys(labels).map(function (key) {
     return '<button type="button" data-act="tab" data-tab="' + key + '"' +
-      (key === bookTab ? ' aria-current="page"' : '') + '><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+      (key === (bookTab==="weight"?"profile":bookTab) ? ' aria-current="page"' : '') + '><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
       bookIcons[key] + '</svg><span>' + labels[key] + '</span></button>';
   }).join("") + '</nav>';
 }
@@ -66,9 +67,9 @@ function bookProfile() {
     '<button class="book-button" data-act="book-logout">退出登录</button></div>';
   var data = cloudMode ? '<p class="book-sub">可从原网址导出本机手账，再选取备份。已有的云端内容会保留。</p>' +
     '<label class="book-button backup-picker">导入本机手账<input type="file" data-book-import accept=".daka"></label>' :
-    '<p class="book-sub">备份包含本机的勾选、计划、备忘和贴纸。你可以自行导入登录后的手账。</p>' +
+    '<p class="book-sub">备份包含体重、饮食、计划、备忘和贴纸，请妥善保管。你可以自行导入登录后的手账。</p>' +
     '<button class="book-button" data-act="book-export">导出本机手账</button>';
-  return '<main class="book-main"><h1 class="book-heading">我的</h1><section class="account-card">' + login +
+  return '<main class="book-main"><div class="review-head"><h1 class="book-heading">我的</h1><span class="review-brand"><img src="assets/diary/luobo-180-v1.png" alt="" width="32" height="32">一口一页</span></div>' + weightLink() + '<section class="account-card profile-options">' + login +
     '<button class="book-button" data-act="choose-diet">饮食目标与模板 · '+dietModes[dietMode(todayKey())][0]+'</button>' +
     (dietMode(todayKey())==="regular" ? "" : '<button type="button" class="book-button" data-food="goal">每日热量目标 · ' + (energyGoal(todayKey()) || '估算') + '</button>') +
     '<p class="book-notice" role="status" data-cloud-status></p></section>' + planEditorSection() +
@@ -81,7 +82,7 @@ function bookProfile() {
 function bookGate() {
   var waiting = cloudState === "loading";
   var err = cloudState === "error";
-  return '<main class="book-main"><h1 class="book-heading">我的手账</h1><section class="cloud-gate"><h2>' +
+  return '<main class="book-main login-brand"><img src="assets/diary/luobo-180-v1.png" width="100" height="100" alt=""><h1 class="book-heading">一口一页</h1><p class="login-motto">拍照记三餐，把今天贴进手账。</p><section class="cloud-gate"><h2>' +
     (waiting ? '正在打开手账…' : err ? '暂时连不上手账' : '打开自己的手账') + '</h2>' +
     (waiting ? '' : '<p class="book-sub">' + (err ? esc(cloudMessage) : '用自己的 ChatGPT 账号登录，就能在手机和其他设备上查看同一本手账。') + '</p><div class="book-actions">' +
     (err ? '<button class="book-button primary" data-act="refresh-cloud">重新连接</button>' : '<a class="book-button primary" href="/signin-with-chatgpt?return_to=%2F">使用 ChatGPT 登录</a>') +
@@ -141,6 +142,9 @@ async function bookDrawDays(container, stamp) {
     today:todayKey(), initialDay:journalReadingDay, notes:notes, memos:memos, weather:weather, summaries:summaries,
     dateBar:app.querySelector("[data-diary-dates]"),
     arrangeBar:app.querySelector(".book-switch"),
+    stickerDays:Object.keys(db.days).filter(day=>validLuobo(db.days[day].luoboSticker) && !isFuture(day)),
+    stickerForDay:function (day) { return db.days[day]?.luoboSticker; },
+    onSticker:editLuoboSticker,
     arrangementForDay:function (day) { return (db.days[day] || {}).journalArrangement; },
     onArrange:function (day, style) {
       if (isFuture(day) || cloudMode && cloudState !== "ready") return false;
@@ -201,7 +205,9 @@ function renderBook(keepScroll) {
     if (openOther && app.querySelector(".diet-other")) app.querySelector(".diet-other").open=true;
     if (openHabits && app.querySelector(".food-habits")) app.querySelector(".food-habits").open=true;
     loadDayPhotos();
-  } else if (bookTab === "profile") { app.innerHTML = bookProfile() + bookNav(); bookCloudStatus(); }
+  } else if (bookTab === "weight") { app.innerHTML = weightPage() + bookNav(); bookCloudStatus(); }
+  else if (bookTab === "trends") { app.innerHTML = weekPage() + bookNav(); }
+  else if (bookTab === "profile") { app.innerHTML = bookProfile() + bookNav(); bookCloudStatus(); }
   else {
     app.innerHTML = '<main class="scrapbook"><header class="scrapbook-header col"><h1>我的手账</h1><div data-diary-dates></div></header>' +
       '<div class="book-switch col" aria-label="手账视图">' +
@@ -229,6 +235,7 @@ function handleBookAction(el) {
     return true;
   }
   if (cloudMode && cloudState !== "ready") return true;
+  if (action.startsWith("review-")) { handleReview(el); return true; }
   if (action === "choose-diet") {
     bookTab="setup"; renderBook(false); return true;
   }
@@ -236,6 +243,7 @@ function handleBookAction(el) {
     if (action === "tab") {
       if (!Object.hasOwn(bookIcons, el.dataset.tab)) return true;
       if (bookTab !== el.dataset.tab) closePlanEditor();
+      if (el.dataset.tab==="trends" && bookTab!=="trends") reviewDay="";
       bookTab = el.dataset.tab;
     } else bookMode = el.dataset.mode === "memos" ? "memos" : "days";
     bookNotice = "";
@@ -290,7 +298,7 @@ function startBook() {
     window.addEventListener("daka-cloud-state",function () {
       var key = cloudState + ":" + (cloudUser ? cloudUser.id : "");
       if (bookAccountKey !== key) {
-        bookAccountKey = key; journalReadingDay = ""; bookNoteDrafts.clear(); closePlanEditor(); bookTab = "today"; bookMode = "days";
+        bookAccountKey = key; reviewDay = ""; journalReadingDay = ""; bookNoteDrafts.clear(); closePlanEditor(); bookTab = "today"; bookMode = "days";
         pickedField = ""; lastMarked = ""; bookNotice = ""; selected = todayKey();
         renderBook(false);
       } else bookCloudStatus();

@@ -47,12 +47,12 @@ function renderDietSetup() {
   const groups=dietGroups.map(([title,choices])=>'<details><summary>'+title+'<span></span></summary><div>'+
     Object.entries(choices).map(([key,label])=>'<button type="button" data-choice="'+key+'" aria-pressed="'+chosen.has(key)+'">'+label+'</button>').join("")+'</div></details>').join("");
   app.innerHTML='<main class="diet-setup" data-diet-setup><form autocomplete="off">'+
-    '<div class="diet-nav"><button type="button" data-back>上一步</button><span></span></div>'+
-    '<header><div><h1 tabindex="-1"></h1><p></p></div><img alt="" src="assets/diary/berry-cat-v1.webp"></header>'+
+    '<div class="diet-nav"><b class="review-brand"><img src="assets/diary/luobo-180-v1.png" alt="" width="32" height="32">一口一页</b><button type="button" data-back>上一步</button><span></span></div>'+
+    '<header><div><h1 tabindex="-1"></h1><p></p></div><img alt="" src="assets/diary/luobo-tilt-v1.webp"></header>'+
     '<div class="diet-page"><div class="diet-paper"><h2>我的身体资料</h2>'+
     [["height","身高","厘米",100,250],["weight","体重","公斤",30,350],["age","年龄","岁",1,120]].map(([key,label,unit,min,max])=>
       '<label>'+label+'<input required type="number" name="'+key+'" inputmode="'+(key==="age"?"numeric":"decimal")+'" step="'+(key==="age"?1:0.1)+'" min="'+min+'" max="'+max+'" placeholder="填写'+label+'"><span>'+unit+'</span></label>').join("")+
-    '<p>身体资料只用于本次计算，手账里不会保存这三项。</p></div>'+
+    '<p>资料只用于本次计算，不会自动写入体重记录。</p></div>'+
     '<button class="diet-continue">下一步，选饮食目标</button><button type="button" data-skip>跳过资料，使用规律三餐</button>'+
     (!cloudMode?'<a href="'+BOOK_ACCOUNT_URL+'/">已有账号？登录同步手账</a>':'')+'</div>'+
     '<div class="diet-page" hidden><div class="diet-choices">'+groups+'</div><p>用于记录饮食习惯，不能代替个体化医疗建议。</p>'+
@@ -69,8 +69,9 @@ function renderDietSetup() {
     pages.forEach((p,i)=>p.hidden=i!==stage);
     form.querySelector("h1").textContent=titles[stage];
     form.querySelector("header p").textContent=notes[stage];
-    form.querySelector("header img").src="assets/diary/"+(stage===1?"letter-bunny":"berry-cat")+"-v1.webp";
-    back.style.visibility=stage||current?"visible":"hidden";
+    form.querySelector("header img").src=luoboSrc(["tilt","drink","bowl"][stage]);
+    back.hidden=!stage && !current;
+    form.querySelector(".review-brand").hidden=!back.hidden;
     back.textContent=stage && !(stage===1 && current && !profile && !skip)?"‹ 上一步":"‹ 返回我的";
     form.querySelector(".diet-nav span").textContent=["身体资料","饮食目标","记录方式"].map((name,i)=>i===stage?"♡ "+name:"○").join("　");
     form.querySelector("[data-error]").textContent="";

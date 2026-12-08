@@ -1,0 +1,46 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { readFileSync } from "node:fs";
+import vm from "node:vm";
+const src=name=>readFileSync(new URL(name,import.meta.url),"utf8");
+const html=src("index.html");
+const ctx=vm.createContext({db:{days:{}}});
+vm.runInContext(html.slice(html.indexOf("  function parseUTC("),html.indexOf("  function todayKey(")),ctx);
+for(const file of ["journal.js","transfer.js","nutrition.js","food-guide.js","diet-plan.js","review.js"]) vm.runInContext(src(file),ctx);
+test("body weight uses measured days only and is separate from check-ins and diary text",()=>{
+  ctx.db.days={"2026-12-02":{weight10:554,weightGoal10:540},"2026-12-03":{water_a1234567:180},
+    "2026-12-06":{weight10:557},"2026-12-07":{weightGoal10:0},"2026-12-08":{weight10:555}};
+  const rows=ctx.weightsUntil("2026-12-07");
+  assert.equal(rows.length,2);
+  assert.equal(ctx.kg(ctx.meanWeight(rows,"2026-11-30","2026-12-06")),"55.6");
+  assert.equal(ctx.meanWeight(rows,"2026-12-07","2026-12-07"),null);
+  assert.equal(ctx.weightGoal("2026-12-06"),540);
+  assert.equal(ctx.weightGoal("2026-12-07"),0);
+  assert.equal(ctx.nutritionSummary("2026-12-02"),"");
+  assert.equal(ctx.intakes("2026-12-02").length,0);
+});
+test("weekly review separates quick meals, drinks, post-meal activity and exercise across year boundary",()=>{
+  ctx.db.days={"2025-12-28":{home_previous:500,waterGoal:500},
+    "2025-12-29":{breakfastDone:true,water_breakfastDone:300,lunchWalk:true},
+    "2025-12-30":{water_lunchDone:500},"2025-12-31":{eat_earlycup:{kind:"饮料",ml:200,kcal:80,time:540}},
+    "2026-01-01":{home_00000001:864,home_00000002:1140,dinnerWalk:true},
+    "2026-01-02":{lunchDone:true,home_00000003:500}};
+  const s=ctx.weekSnapshot("2026-01-01","2026-01-01");
+  assert.equal(s.days[0].key,"2025-12-29");
+  assert.equal(s.foodDays,1);
+  assert.equal(s.water,1000); assert.equal(s.waterDays,3); assert.equal(s.reached,1);
+  assert.equal(s.walks,2);assert.equal(s.exercise,2);
+  assert.equal(s.days.filter(d=>d.future).length,3);
+});
+test("sticker rotation is stable and only local approved artwork can be rendered",()=>{
+  const ids=vm.runInContext("Object.keys(luoboPoses)",ctx);
+  assert.equal(ids.length,20);
+  for(const id of ids) {
+    assert.equal(ctx.validLuobo(id),true);
+    assert.ok(src(ctx.luoboSrc(id)).startsWith("RIFF"),id);
+  }
+  assert.equal(ctx.validLuobo("__proto__"),false);
+  assert.equal(ctx.luoboSrc("../../other"),ctx.luoboSrc("tilt"));
+  assert.equal(ctx.luoboForDay("2026-12-20"),ctx.luoboForDay("2026-12-20"));
+  assert.notEqual(ctx.luoboForDay("2026-12-20"),ctx.luoboForDay("2026-12-21"));
+});
