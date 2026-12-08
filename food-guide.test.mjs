@@ -71,3 +71,61 @@ test("water with a meal and independent cups do not change the meal's energy",()
   assert.equal(ctx.mealFluid(data,"eat_lunchDone"),300);
   assert.equal(ctx.fluidState(day).total,550);
 });
+
+test("new breakfast items never reuse food, water or sticker slots; editing keeps the selected ID",()=>{
+  const day="2026-12-08", data={breakfastDone:true};
+  ctx.db={days:{[day]:data}};
+  const slot=(newId,id)=>ctx.intakeSlot(data,"breakfastDone",newId,id);
+  const first=slot("eat_first000");
+  assert.equal(first,"eat_breakfastDone");
+  data[first]={kind:"早餐",name:"抹茶面包",kcal:255,time:500};
+  data.water_breakfastDone=200;
+  const second=slot("eat_eggs0000");
+  assert.notEqual(second,first);
+  data[second]={kind:"早餐",name:"鸡蛋",kcal:78,time:515};
+  const third=slot("eat_latte000");
+  data[third]={kind:"早餐",name:"拿铁",ml:300,kcal:150,time:530};
+  assert.equal(ctx.intakePhotoSlot(first),"breakfastDone");
+  assert.equal(ctx.intakePhotoSlot(third),third);
+  assert.equal(ctx.mealDrinkTotal(data,"breakfastDone"),500);
+  assert.equal(ctx.energyTotal(ctx.intakes(day)),483);
+  assert.equal(slot("eat_new00000",second),second);
+  data[second].kcal=155;
+  assert.equal(ctx.energyTotal(ctx.intakes(day)),560);
+  assert.equal(data[first].name,"抹茶面包");
+  ctx.removeIntake(data,first);
+  assert.equal(ctx.mealDrinkTotal(data,"breakfastDone"),300);
+  assert.equal(data.breakfastDone,true);
+  assert.equal(slot("eat_next0000"),"eat_next0000");
+  ctx.removeIntake(data,second);
+  assert.equal(data.breakfastDone,true);
+  ctx.removeIntake(data,third);
+  assert.equal(data.breakfastDone,false);
+});
+test("meal inspiration uses the day's complete estimates, respects preferences and matches editable portions",()=>{
+  const day="2026-12-08",data={energyGoal:1800,breakfastDone:true};
+  ctx.db={days:{[day]:data}};
+  const plan=()=>ctx.dinnerPlan(day,ctx.intakes(day));
+  assert.equal(plan().title,"晚餐灵感");
+  data.eat_breakfastDone={kind:"早餐",name:"面包",time:490,kcal:400};
+  data.eat_lunchDone={kind:"午餐",name:"牛肉",time:730,kcal:null};
+  assert.equal(plan().left,null);
+  for(const [left,title] of [[650,"丰盛一餐"],[649,"均衡一餐"],[500,"均衡一餐"],[499,"小餐一顿"],[420,"小餐一顿"],[0,"晚餐灵感"],[-20,"晚餐灵感"]]) {
+    data.eat_lunchDone.kcal=1400-left;
+    assert.equal(plan().title,title);
+    assert.equal(plan().left,left);
+    const ideas=ctx.dinnerIdeas(ctx.intakes(day),plan(),["color","grain","fish","water"]);
+    if(left>0)assert.ok(ideas[0].total<=left);
+    for(const idea of ideas) {
+      assert.ok(idea.name.includes("杂粮饭") && idea.name.includes("彩椒"));
+      assert.equal(guide.parse(idea.name).unknown.length,0);
+      assert.equal(total(idea.name).kcal,idea.total);
+    }
+  }
+  data.eat_lunchDone.kcal=980;
+  data.energyGoal=0;
+  assert.equal(plan().title,"晚餐灵感");
+  data.energyGoal=1800;
+  ctx.db={days:{[day]:{...data,dietPlan:{mode:"regular",actions:[]}}}};
+  assert.equal(plan().left,null);
+});

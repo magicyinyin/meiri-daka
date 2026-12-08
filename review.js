@@ -127,7 +127,7 @@ function weekSnapshot(day,today) {
   const days=Array.from({length:7},(_,i)=>{
     const key=addDays(monday,i),future=key>today;
     const record=future?{}:db.days[key]||{};
-    const meals=Object.keys(mealNames).filter(id=>record[id] || record["eat_"+id]);
+    const meals=Object.keys(mealNames).filter(id=>record[id] || mealRows(record,id).length);
     const other=!future && intakes(key).some(row=>row.kind!=="饮料" && row.kcal!==0);
     const fluid=future?{total:0,goal:0}:fluidState(key);
     return {key,future,meals,food:!!(meals.length||other),water:fluid.total,goal:fluid.goal,
@@ -163,8 +163,8 @@ function weekPage() {
     </button>`;
   }).join("");
   const waterText=s.goalDays?"达到饮用目标 "+s.reached+" 天":"记录饮用量 "+s.waterDays+" 天";
-  const details=active.meals.map(id=>db.days[day]["eat_"+id]?.name||mealNames[id]);
-  for(const row of intakes(day)) if(!Object.hasOwn(mealNames,row.field.slice(4))) details.push(row.name);
+  const details=active.meals.map(id=>mealRows(db.days[day],id).map(row=>row.name).join("、")||mealNames[id]);
+  for(const row of intakes(day)) if(!mealByKind(row.kind)) details.push(row.name);
   const lines=[];
   if(details.length) lines.push(esc(details.join("、")));
   if(active.water) lines.push("饮用 "+fluidText(active.water,active.goal));

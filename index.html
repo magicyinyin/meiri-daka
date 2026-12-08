@@ -727,7 +727,7 @@
 </style>
 <link rel="stylesheet" href="journal.css?v=20261208stickers">
 <link rel="stylesheet" href="journal-shell.css?v=20261208petal">
-<link rel="stylesheet" href="nutrition.css?v=20261208water">
+<link rel="stylesheet" href="nutrition.css?v=20261208meals">
 <link rel="stylesheet" href="review.css?v=20261208profile">
 </head>
 <body>
@@ -739,11 +739,11 @@
 <script src="journal.js?v=20261208stickers"></script>
 <script src="memos.js?v=20261203collage"></script>
 <script src="food-recognition.js?v=20261208food"></script>
-<script src="food-guide.js?v=20261208water"></script>
-<script src="nutrition.js?v=20261208stickers"></script>
+<script src="food-guide.js?v=20261208meals"></script>
+<script src="nutrition.js?v=20261208meals"></script>
 <script src="diet-plan.js?v=20261208icon2"></script>
-<script src="review.js?v=20261208profile"></script>
-<script src="book-ui.js?v=20261208stickers"></script>
+<script src="review.js?v=20261208meals"></script>
+<script src="book-ui.js?v=20261208meals"></script>
 <script>
   var STORAGE_KEY = "meal-habit-checkin-v1";
   var WEEK_SHORT = ["一", "二", "三", "四", "五", "六", "日"];
@@ -1215,8 +1215,8 @@
   function cardNote(field, d) {
     if (dietFor(selected)) {
       if (isMeal(field)) {
-        var meal = d["eat_"+field];
-        return meal ? clockText(meal.time)+" · "+meal.name : "拍下这一餐，收进手账。";
+        var meals = mealRows(d,field);
+        return meals.length ? meals.map(row=>row.name).join("、") : "拍下这一餐，收进手账。";
       }
       if (field === "strength") return "本周居家运动已记 "+homeSessions(selected).length+" 次，完成 2 次就达标。";
       if (field === "lunchWalk" || field === "dinnerWalk") return "按自己的节奏，起来走一走。";
@@ -1927,7 +1927,7 @@
         image.removeAttribute("data-saved-sticker");
       }
       var label = controls.querySelector("[data-camera-label]");
-      if (label) label.textContent = url ? "重拍" : isMeal(field) ? "拍照打卡" : "拍照";
+      if (label) label.textContent = isMeal(field) ? (mealRows(get(day),field).length ? "拍照补充" : "拍照打卡") : url ? "重拍" : "拍照";
       var remove = controls.querySelector(".photo-remove");
       if (remove) remove.hidden = !url;
       controls.querySelectorAll("input, .photo-remove").forEach(function (el) { el.disabled = photoBusy; });
@@ -2033,7 +2033,7 @@
       if (isMeal(field)) {
         photoMessage = null;
         if (selected === day && bookTab === "today" && !app.querySelector("dialog[open]")) {
-          editIntake(day, "eat_" + field, {kind:mealNames[field]}, source);
+          editIntake(day, null, {meal:field}, source);
         }
         return;
       }
@@ -2098,9 +2098,10 @@
     if (dietFor(selected) && field === "strength") {
       if (!future) html += '<button class="focus-primary" data-food="home">记录居家运动</button>';
     } else if (dietFor(selected) && isMeal(field)) {
+      var recorded = mealRows(d,field).length > 0;
       if (!future) html += '<div class="meal-quick"><button data-food="meal" data-field="'+field+'">'+
-        (d["eat_"+field] ? "查看饮食" : "手动记餐")+'</button><button data-act="focus-toggle" data-field="'+field+'">'+
-        (done ? (d["eat_"+field] ? "仅撤销打卡" : "撤销打卡") : "只打卡")+'</button></div>'+mealDrinkLine(field,d);
+        (recorded ? "补充食物" : "手动记餐")+'</button><button data-act="focus-toggle" data-field="'+field+'">'+
+        (done ? (recorded ? "仅撤销打卡" : "撤销打卡") : "只打卡")+'</button></div>'+mealDrinkLine(field,d);
     } else if (card.action) {
       if (!future) {
         html += '<button type="button" class="focus-primary" data-act="focus-toggle" data-field="' + (reduced ? "reduced" : field) + '">' +
@@ -2122,10 +2123,10 @@
     var future = isFuture(selected);
     var html = focusCard(field, d, future, detailsOpen === field);
     if (fields.includes(lastMarked) && d[lastMarked]) {
-      var amount = isMeal(lastMarked) ? mealFluid(d,"eat_"+lastMarked) : 0;
+      var amount = isMeal(lastMarked) ? mealDrinkTotal(d,lastMarked) : 0;
       html += '<p class="last-action" role="status"><span>已记 · ' + esc(planCard(lastMarked, selected).title) + '</span>' +
         (isMeal(lastMarked) ? '<button data-food="meal-drink" data-field="'+lastMarked+'">'+(amount?"随餐 "+amount+" mL":"＋补记饮品")+'</button>' : "") +
-        '<button type="button" data-act="undo-last">' + (d["eat_"+lastMarked] ? "仅撤销打卡" : "撤销") + '</button></p>';
+        '<button type="button" data-act="undo-last">' + (isMeal(lastMarked) && mealRows(d,lastMarked).length ? "仅撤销打卡" : "撤销") + '</button></p>';
     }
     html += '<section class="day-path" aria-labelledby="path-title"><div class="path-head"><h2 id="path-title">当天安排</h2><small>点选切换</small></div><div class="path-stops">';
     fields.forEach(function (id) {
@@ -2289,7 +2290,7 @@
       if (!Object.hasOwn(FIELDS, fname) && !(customPlanId(fname) && planItems(selected).some(item => item.id === fname))) return;
       var day = ensure(selected);
       day[fname] = !day[fname];
-      if (isMeal(fname) && !day["eat_"+fname]) {
+      if (isMeal(fname) && !mealRows(day,fname).length) {
         if (!day[fname]) delete day["water_"+fname];
         else if (mealWaterDraft(selected,fname)) day["water_"+fname]=250;
       }

@@ -336,3 +336,26 @@ test("independent diary stickers sync only to their owner and validate every pro
   assert.deepEqual((await read(call("a","/api/book"))).days[day],{[second]:{...item,x:0,y:1000,angle:30}});
   assert.deepEqual((await read(call("b","/api/book"))).days,{});
 });
+
+test("separate breakfast photos and items survive independent edits without exposing another account",async()=>{
+  const {call}=session();
+  const edit=(key,value)=>call("a","/api/book","PATCH",changes(day,key,value));
+  const bread={kind:"早餐",time:500,name:"面包",kcal:255};
+  const eggs={kind:"早餐",time:510,name:"鸡蛋",kcal:78};
+  const first="eat_breakfastDone", second="eat_12345678-1234-4567-89ab-123456789012";
+  for(const [key,value] of [[first,bread],[second,eggs],["breakfastDone",true]]) assert.equal((await edit(key,value)).status,200);
+  for(const slot of ["breakfastDone",second]) {
+    const url="/api/photos/"+day+"/"+slot;
+    assert.equal((await call("a",url,"PUT",png)).status,200);
+    assert.equal((await call("b",url)).status,404);
+  }
+  await edit(second,{...eggs,name:"两个鸡蛋",kcal:155});
+  const record=(await read(call("a","/api/book"))).days[day];
+  assert.deepEqual(record[first],bread);
+  assert.equal(record[second].kcal,155);
+  await edit(first,null);
+  const updated=await read(call("a","/api/book"));
+  assert.deepEqual(updated.days[day][second],record[second]);
+  assert.ok(updated.days[day].breakfastDone);
+  assert.ok(updated.photos[day+"/breakfastDone"] && updated.photos[day+"/"+second]);
+});

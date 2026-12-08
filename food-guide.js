@@ -242,6 +242,11 @@ function mealWaterKey(field) {
 function mealFluid(data,field) {
   return (data[field]?.ml || 0)+(data[mealWaterKey(field)] || 0);
 }
+function mealDrinkTotal(data,meal) {
+  const rows=mealRows(data,meal);
+  return rows.reduce((sum,row)=>sum+mealFluid(data,row.field),0)+
+    (!data["eat_"+meal]?data["water_"+meal]||0:0);
+}
 function mealWaterDraft(day,meal) {
   const chosen=app.querySelector('.focus-card [data-with-water][aria-pressed="true"]');
   return chosen && chosen.dataset.field===meal && day===selected ? 250 : 0;
@@ -255,11 +260,11 @@ function fluidPanel(day) {
     '<button data-food="cup" aria-label="喝了一杯，记录白水 '+quickWaterMl+' 毫升"><span>喝了一杯</span><small>'+quickWaterMl+' mL</small></button></div>';
 }
 function mealDrinkLine(meal,data) {
-  const total=mealFluid(data,"eat_"+meal);
-  const quick=!data[meal] && !total && !data["eat_"+meal];
+  const total=mealDrinkTotal(data,meal);
+  const quick=!data[meal] && !total && !mealRows(data,meal).length;
   return '<div class="meal-drink-line"><span>随餐饮品'+(total?" · "+total+" mL":"")+'</span>'+
     (quick?'<button type="button" data-with-water data-field="'+meal+'" aria-pressed="false">＋白水 250 mL</button>':"")+
-    '<button type="button" data-food="meal-drink" data-field="'+meal+'">'+(quick?"其他":total?"修改":"补记饮品")+' ›</button></div>';
+    '<button type="button" data-food="meal-drink" data-field="'+meal+'">'+(quick?"其他":total?"查看记录":"补记饮品")+' ›</button></div>';
 }
 function mealDrinkEditor() {
   return '<div class="drink-reminder"><div class="drink-heading"><b data-meal-fluids></b><span data-fluids aria-live="polite"></span></div>'+

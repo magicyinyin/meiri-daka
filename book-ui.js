@@ -112,6 +112,11 @@ async function bookDrawDays(container, stamp) {
     var label = bookItemLabel(entry.day,entry.field);
     var dish = isMeal(entry.field) && db.days[entry.day]?.["eat_"+entry.field]?.name;
     var annotation = dish && dish !== label ? label+" · "+dish : label;
+    var intake = intakePattern.test(entry.field) && db.days[entry.day]?.[entry.field];
+    if (intake && mealByKind(intake.kind)) {
+      label = intake.kind;
+      annotation = intake.name===label ? label : label+" · "+intake.name;
+    }
     bySlot.set(slot, Object.assign({}, entry, {label,annotation}));
   });
   Object.entries(db.days).forEach(function (pair) {

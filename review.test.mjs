@@ -79,3 +79,16 @@ test("free stickers have distinct keys, bounded geometry and known images",()=>{
   assert.equal(ctx.luoboCoordinate(1001),1000);
   assert.equal(ctx.luoboCoordinate(123.6),124);
 });
+
+test("multiple breakfast foods count as a single meal even if the first record was deleted",()=>{
+  const day="2026-12-07";
+  const data={breakfastDone:true,eat_breakfastDone:{kind:"早餐",name:"面包",kcal:200,time:500},
+    eat_abcdefgh:{kind:"早餐",name:"鸡蛋",kcal:78,time:520}};
+  ctx.db={days:{[day]:data}};
+  const breakfast=()=>ctx.weekSnapshot(day,day).days[0].meals.join();
+  assert.equal(breakfast(),"breakfastDone");
+  ctx.removeIntake(data,"eat_breakfastDone");
+  assert.equal(breakfast(),"breakfastDone");
+  ctx.removeIntake(data,"eat_abcdefgh");
+  assert.equal(breakfast(),"");
+});

@@ -56,7 +56,17 @@ body:has(.food-sheet[open]) { overflow:hidden; }
 .food-sheet .food-actions label { text-align:center; cursor:pointer; padding:12px 4px; }
 .food-preview { width:100%; height:135px; object-fit:contain; border-radius:14px; }
 .food-sheet [data-error] { color:#a0324b; }
-.dinner-note { background:#f6efd8; padding:10px 16px; border-radius:6px 16px 9px 4px; }
+.dinner-note { background:#fff4d9; padding:16px 18px 9px; border-radius:6px 16px 9px 4px; }
+.dinner-note img { width:23%; max-width:82px; float:right; transform:rotate(5deg); margin:-8px -7px 3px 4px; }
+.dinner-note h3 { margin:0 0 4px; text-wrap:balance; }
+.dinner-note strong { color:var(--accent-ink); font-size:.94rem; }
+.dinner-note ul { clear:both; list-style:none; margin:0; padding:10px 0 0; }
+.dinner-note li { display:flex; justify-content:space-between; gap:8px; padding:7px 0; border-bottom:1px dashed #dfcfa9; }
+.dinner-note li span:last-child { font-variant-numeric:tabular-nums; white-space:nowrap; }
+.dinner-actions { display:flex; align-items:baseline; gap:16px; }
+.dinner-actions [data-next] { flex:none; padding-inline:8px; color:var(--accent-ink); }
+.meal-existing, .food-row span, .focus-card .focus-note { overflow-wrap:anywhere; }
+.meal-existing { padding:9px 12px; background:var(--done-soft); border-radius:12px; }
 .food-sheet [data-choices] { display:flex; gap:8px; flex-wrap:wrap; }
 .food-sheet [data-choices] button { background:var(--accent-soft); color:var(--accent-ink); border-radius:12px; padding:6px 12px; }
 .home-marks::after { content:"›"; align-self:center; font-size:1.2rem; }
@@ -135,7 +145,8 @@ body:has(.food-sheet[open]) { overflow:hidden; }
 .rhythm-top h2 { font-size:clamp(1.23rem,5.6vw,1.65rem); }
 .rhythm-card p { margin:3px 0 0; font-size:.86rem; }
 .energy-line { margin-top:0; }
-.energy-links button { font-size:.94rem; }
+.energy-links { flex-wrap:wrap; gap:0 6px; }
+.energy-links button { font-size:.94rem; white-space:nowrap; }
 .food-habits { margin:12px 6px 0; border-top:none; }
 .diet-other { border-top:1px dashed var(--edge); }
 .legacy-meal > summary { font-size:.95rem; padding:10px 0; }
