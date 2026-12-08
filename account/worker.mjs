@@ -60,12 +60,15 @@ function validFieldChange(change) {
       Array.isArray(value.actions) && new Set(value.actions).size===value.actions.length && value.actions.every(id=>dietActions.has(id));
   }
   if (field.startsWith("habit_") && dietActions.has(field.slice(6))) return value === null || typeof value === "boolean";
+  if (field === "waterGoal") return value === null || Number.isInteger(value) && value >= 0 && value <= 10000;
+  if (/^water_[A-Za-z0-9_-]{8,64}$/.test(field)) return value === null || Number.isInteger(value) && value > 0 && value <= 5000;
   if (field === "energyGoal") return value === null || value === 0 || Number.isInteger(value) && value >= 1200 && value <= 6000;
   if (field === "firstBite" || field === "lastBite" || /^home_[A-Za-z0-9_-]{8,64}$/.test(field)) {
     return value === null || Number.isInteger(value) && value >= 0 && value < 1440;
   }
   if (/^eat_[A-Za-z0-9_-]{8,64}$/.test(field)) {
-    return value === null || allowedKeys(value, ["time","kind","name","kcal"]) &&
+    return value === null || allowedKeys(value, ["time","kind","name","kcal","ml"]) &&
+      (!Object.hasOwn(value,"ml") || Number.isInteger(value.ml) && value.ml >= 0 && value.ml <= 10000) &&
       Number.isInteger(value.time) && value.time >= 0 && value.time < 1440 &&
       ["早餐","午餐","晚餐","加餐","饮料","第一餐","第二餐"].includes(value.kind) && shortText(value.name,100) &&
       (value.kcal === null || Number.isInteger(value.kcal) && value.kcal >= 0 && value.kcal <= 20000);

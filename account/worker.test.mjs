@@ -257,3 +257,26 @@ test("diet choices sync per account, rejecting profile fields and invalid habit 
   assert.equal((await patch("dietPlan",null)).status,200);
   assert.equal((await patch("habit_water",null)).status,200);
 });
+
+test("drinks stay linked to meals, independent cups sync, older records still work",async()=>{
+  const {call}=session();
+  const patch=(field,value)=>call("a","/api/book","PATCH",changes(day,field,value));
+  const key="eat_breakfastDone",cup="water_01234567";
+  const meal={name:"拿铁和鸡蛋",time:510,kind:"早餐",kcal:228};
+  for(const entry of [meal,{...meal,ml:300},{...meal,ml:200}]) {
+    assert.equal((await patch(key,entry)).status,200);
+    assert.deepEqual((await read(call("a","/api/book"))).days[day][key],entry);
+  }
+  assert.equal((await patch("waterGoal",2000)).status,200);
+  assert.equal((await patch(cup,250)).status,200);
+  for(const ml of [-1,1.5,"300",10001]) {
+    assert.equal((await patch(key,{...meal,ml})).status,400);
+    assert.equal((await patch(cup,ml)).status,400);
+    assert.equal((await patch("waterGoal",ml)).status,400);
+  }
+  assert.equal((await patch("water_short",120)).status,400);
+  assert.equal((await patch(key,null)).status,200);
+  assert.deepEqual((await read(call("a","/api/book"))).days[day],{waterGoal:2000,[cup]:250});
+  assert.equal((await patch(cup,null)).status,200);
+  assert.deepEqual((await read(call("b","/api/book"))).days,{});
+});

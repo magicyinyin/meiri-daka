@@ -55,6 +55,7 @@
       var label = typeof entry.label === "string" ? entry.label.trim() : "";
       items.set(field, {
         isMemo: isMemo,
+        annotation: entry.annotation || previous?.annotation || "",
         body: typeof entry.body === "string" ? entry.body : (previous && previous.body) || "",
         label: label || (previous && previous.label) || defaultTitles.get(field) || "日常记录",
         blob: entry.blob || (previous && previous.blob),
@@ -138,7 +139,7 @@
     function photoButton(item, dayLabel) {
       var button = element("button", "journal-tile");
       button.type = "button";
-      var label = dayLabel + " · " + item.label;
+      var label = dayLabel + " · " + (item.annotation || item.label);
       var status = item.done ? "已打卡" : "已留照";
       button.setAttribute("aria-label", "放大" + label + "贴纸，" + status);
       var url = URL.createObjectURL(item.blob);
@@ -146,10 +147,26 @@
       image.loading = "lazy";
       image.decoding = "async";
       image.alt = "";
+      // Old full-scene photos may have an opaque mat in their stored pixels.
+      // Give only those thumbnails a freeform edge. The full image stays intact.
+      image.addEventListener("load", function () {
+        var sample = document.createElement("canvas");
+        sample.width = sample.height = 20;
+        var ctx = sample.getContext("2d");
+        ctx.drawImage(image, 0, 0, 20, 20);
+        var rgba = ctx.getImageData(0, 0, 20, 20).data;
+        var corners = [21,38,361,378].filter(i => rgba[4*i+3] > 210);
+        if (corners.length === 4) image.classList.add("journal-scene");
+      }, {once:true});
       image.src = url;
       var mat = element("span", "journal-photo-mat");
       mat.append(image);
-      var name = element("span", "journal-item-name", item.label);
+      var name = element("span", "journal-item-name", item.annotation || item.label);
+      if (item.annotation && item.annotation !== item.label) {
+        var dish = item.annotation.slice(item.label.length+3);
+        name.textContent = item.label+" · ";
+        name.append(element("span","journal-dish",dish));
+      }
       if (item.done) name.classList.add("checked");
       button.append(mat, name);
       button.addEventListener("click", function () {
@@ -174,10 +191,8 @@
         var board = element("div", "journal-collage");
         board.dataset.count = size;
         boards.push(board);
-        var mounts = ["print", size === 2 ? "cutout" : "stamp", "cutout", "gingham"];
         photos.slice(start, start + size).forEach(function (photo, index) {
           photo.dataset.place = index + 1;
-          photo.dataset.mount = mounts[index];
           board.append(photo);
         });
         if (aside && !group) {

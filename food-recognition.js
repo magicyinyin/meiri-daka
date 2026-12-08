@@ -70,7 +70,14 @@ function foodWorker() {
       const hash = await crypto.subtle.digest("SHA-256", bytes);
       const hex = Array.from(new Uint8Array(hash), n => n.toString(16).padStart(2,"0")).join("");
       if (hex !== "1bf349271c55c5892740ff6dbc4f19e33f8782da5e505f1ee86b31400587c789") throw Error();
-      self.postMessage(classify(bytes, event.data.pixels));
+      // Blend two views when the central crop is inconclusive. These are
+      // competing labels for the same meal, never separate ingredients.
+      const main=classify(bytes,event.data.pixels);
+      if(main[0].score>=.85) {self.postMessage(main);return;}
+      const context=classify(bytes,event.data.context);
+      const scores=new Map(main.map(({name,score})=>[name,.6*score]));
+      for(const {name,score} of context) scores.set(name,(scores.get(name)||0)+.4*score);
+      self.postMessage(Array.from(scores,([name,score])=>({name,score})).sort((a,b)=>b.score-a.score).slice(0,5));
     } catch { self.postMessage(null); }
   };
 }
@@ -79,8 +86,17 @@ function recognizeFood(source) {
   const square = document.createElement("canvas");
   square.width = square.height = 192;
   const ctx = square.getContext("2d");
-  ctx.drawImage(source, 0, 0, 192, 192);
+  const w=source.width, h=source.height, side=Math.min(w,h);
+  ctx.imageSmoothingQuality="high";
+  ctx.drawImage(source,(w-side)/2,(h-side)/2,side,side,0,0,192,192);
   const pixels = ctx.getImageData(0,0,192,192).data;
+  // Preserve aspect ratio for portrait shots. For a square photo, zoom in
+  // slightly instead of evaluating the very same pixels twice.
+  const scale=192/Math.max(w,h)*(Math.max(w,h)/side<1.1?1.22:1);
+  ctx.fillStyle="#808080";
+  ctx.fillRect(0,0,192,192);
+  ctx.drawImage(source,(192-w*scale)/2,(192-h*scale)/2,w*scale,h*scale);
+  const context=ctx.getImageData(0,0,192,192).data;
   const script = URL.createObjectURL(new Blob(["(",foodWorker.toString(),")()"], {type:"text/javascript"}));
   return new Promise(resolve => {
     let worker;
@@ -96,7 +112,7 @@ function recognizeFood(source) {
       worker.onmessage = event => finish(event.data);
       worker.onerror = () => finish(null);
       const url = new URL("assets/food/aiy-v1.bin",cloudMode ? BOOK_GUEST_URL : document.baseURI).href;
-      worker.postMessage({url,pixels},[pixels.buffer]);
+      worker.postMessage({url,pixels,context},[pixels.buffer,context.buffer]);
     } catch { finish(null); }
   });
 }

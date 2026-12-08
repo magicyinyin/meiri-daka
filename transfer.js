@@ -85,6 +85,10 @@
           backupCheck(validDietPlan(value));
         } else if (field.startsWith("habit_") && Object.hasOwn(dietActions,field.slice(6))) {
           backupCheck(typeof value==="boolean");
+        } else if (field === "waterGoal") {
+          backupCheck(Number.isInteger(value) && value>=0 && value<=10000);
+        } else if (waterPattern.test(field)) {
+          backupCheck(Number.isInteger(value) && value>0 && value<=5000);
         } else if (field === "energyGoal") {
           backupCheck(value === 0 || Number.isInteger(value) && value >= 1200 && value <= 6000);
         } else if (field === "firstBite" || field === "lastBite" || /^home_[A-Za-z0-9_-]{8,64}$/.test(field)) {
@@ -94,7 +98,8 @@
             ["早餐","午餐","晚餐","加餐","饮料","第一餐","第二餐"].includes(value.kind) &&
             typeof value.name === "string" && value.name.trim() && value.name.length <= 100 &&
             (value.kcal === null || Number.isInteger(value.kcal) && value.kcal >= 0 && value.kcal <= 20000) &&
-            Object.keys(value).every(k=>["time","kind","name","kcal"].includes(k)));
+            (!Object.hasOwn(value,"ml") || Number.isInteger(value.ml) && value.ml>=0 && value.ml<=10000) &&
+            Object.keys(value).every(k=>["time","kind","name","kcal","ml"].includes(k)));
         } else if (field === "journalArrangement") {
           backupCheck(value === "cascade" || value === "fan");
         } else if (field === "weatherStamp") {

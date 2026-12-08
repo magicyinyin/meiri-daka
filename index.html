@@ -716,22 +716,23 @@
   .extra-sticker { margin: 0 4px 6px 28px; }
   .extra-sticker > summary { cursor: pointer; color: var(--muted); font-size: .875rem; }
 </style>
-<link rel="stylesheet" href="journal.css?v=20261207turn">
+<link rel="stylesheet" href="journal.css?v=20261208food">
 <link rel="stylesheet" href="journal-shell.css?v=20261203collage">
-<link rel="stylesheet" href="nutrition.css?v=20261208plan">
+<link rel="stylesheet" href="nutrition.css?v=20261208food">
 </head>
 <body>
 <div id="app"></div>
 <dialog id="photo-viewer" aria-label="照片贴纸"><img alt="放大的照片贴纸"><form method="dialog"><button type="submit">关闭</button></form></dialog>
 <noscript><p class="noscript">请打开浏览器的 JavaScript。这个页面要靠它打卡，并把记录留在这台设备上。</p></noscript>
 <script src="account/sync.js?v=20261203collage"></script>
-<script src="transfer.js?v=20261208plan"></script>
-<script src="journal.js?v=20261208"></script>
+<script src="transfer.js?v=20261208food"></script>
+<script src="journal.js?v=20261208food"></script>
 <script src="memos.js?v=20261203collage"></script>
-<script src="food-recognition.js?v=20261208"></script>
-<script src="nutrition.js?v=20261208plan"></script>
+<script src="food-recognition.js?v=20261208food"></script>
+<script src="food-guide.js?v=20261208food"></script>
+<script src="nutrition.js?v=20261208food"></script>
 <script src="diet-plan.js?v=20261208plan"></script>
-<script src="book-ui.js?v=20261208plan"></script>
+<script src="book-ui.js?v=20261208food"></script>
 <script>
   var STORAGE_KEY = "meal-habit-checkin-v1";
   var WEEK_SHORT = ["一", "二", "三", "四", "五", "六", "日"];
@@ -1996,16 +1997,13 @@
     });
   }
 
-  function framedPhoto(source) {
+  function scenePhoto(source) {
     var scale = Math.min(1, 560 / Math.max(source.width,source.height));
     var width = Math.max(1,Math.round(source.width * scale)), height = Math.max(1,Math.round(source.height * scale));
     var canvas = document.createElement("canvas");
-    canvas.width = width + 20;
-    canvas.height = height + 30;
-    var ctx = canvas.getContext("2d");
-    ctx.fillStyle = "#fffaf0";
-    ctx.fillRect(3,3,width + 14,height + 24);
-    ctx.drawImage(source,10,10,width,height);
+    canvas.width = width;
+    canvas.height = height;
+    canvas.getContext("2d").drawImage(source,0,0,width,height);
     return canvas;
   }
 
@@ -2035,7 +2033,7 @@
       }
       var canvas, framed = false;
       try { canvas = await cutMealSticker(source); }
-      catch (err) { canvas = framedPhoto(source); framed = true; }
+      catch (err) { canvas = scenePhoto(source); framed = true; }
       var blob = await encodeSticker(canvas);
       if (epoch !== photoEpoch) return;
       await saveMealSticker(day,field,blob);
@@ -2044,7 +2042,7 @@
         ensure(day)["label_" + field] = title;
         save();
       }
-      photoMessage.text = framed ? "已保留完整场景，做成相框贴纸。" : "照片贴纸已保存。";
+      photoMessage.text = framed ? "已保留完整场景，点贴纸可以看全图。" : "照片贴纸已保存。";
     } catch (err) {
       if (epoch === photoEpoch) photoMessage.text = err.message || "贴纸保存失败，请重试。";
     } finally {
@@ -2131,7 +2129,7 @@
     });
     html += '</div></section>';
     if (!dietFor(selected)) return html + extrasSection(d, future);
-    if (!future) html += '<section class="nutrition">'+homePanel(selected)+dailyPreferences(selected,dietFor(selected))+'</section>';
+    if (!future) html += '<section class="nutrition">'+homePanel(selected)+fluidPanel(selected)+dailyPreferences(selected,dietFor(selected))+'</section>';
     var mealOptions = ["breakfastDone","lunchDone","dinnerDone"].map(function(id) {
       return '<details class="legacy-meal"><summary>'+mealNames[id]+'搭配</summary>'+cardDetail(id,d,future)+'</details>';
     }).join("");

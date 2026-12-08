@@ -12,6 +12,7 @@
 | 按生效日期取每周计划 | `normalizePlans`、`activePlan`、`planItems`、`savePlanDraft` |
 | 首次设置、六个入口、按日期生效的饮食偏好 | `diet-plan.js` 的 `renderDietSetup`、`dailyCore`、`dietFor` |
 | 合并三餐、控时控卡、晚饭和每周运动 | `nutrition.js` 的 `editIntake`、`windowFor`、`dinnerIdeas`、`homeSessions` |
+| 食物别名、份量、热量和饮用量 | food-guide.js 的 foodGuide、attachFoodGuide、fluidState、editWater |
 | 原有早餐、午餐、晚餐搭配 | `breakfastSection`、`lunchSection`、`dinnerSection` |
 | 项目拍照、自动抠图和本机保存 | `recordMealPhoto`、`cutMealSticker`、`saveMealSticker` |
 | 今晚预备 | `function prepSection` |

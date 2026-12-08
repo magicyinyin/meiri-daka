@@ -258,14 +258,14 @@ button.journal-weather { min-height: 34px; padding: 2px; border: 0; border-botto
 /* The paper provides the scale for the offsets. Rows grow with the real captions. */
 .journal-day { container-type: inline-size; }
 .journal-collage {
-  --lean: -7deg; --counter: 8deg; --cut: 5deg; --underlay: #f6d6d5;
+  --lean: -7deg; --counter: 8deg; --cut: 5deg;
   position: relative; isolation: isolate; display: grid; align-items: start;
   grid-template-columns: repeat(24, minmax(0, 1fr));
   margin: 0 0 14px; padding-block: clamp(12px, 4cqi, 20px) 8px;
 }
 .journal-collage + .journal-collage { margin-top: 5cqi; }
 .journal-collage[data-arrangement=fan] {
-  direction: rtl; --lean: 6deg; --counter: -9deg; --cut: -5deg; --underlay: #dbe7f4;
+  direction: rtl; --lean: 6deg; --counter: -9deg; --cut: -5deg;
 }
 .journal-collage > * { direction: ltr; }
 .journal-tile {
@@ -274,60 +274,38 @@ button.journal-weather { min-height: 34px; padding: 2px; border: 0; border-botto
   color: var(--pencil); font: inherit; cursor: zoom-in;
 }
 .journal-tile:focus-visible { z-index: 5; outline: 3px solid var(--accent); outline-offset: 3px; }
-.journal-photo-mat { display: grid; place-items: center; width: 100%; aspect-ratio: 1.15; min-width: 0; }
+/* Keep the paper visible right up to each sticker's silhouette. */
+.journal-photo-mat {
+  display: grid; place-items: center; width: 100%; aspect-ratio: 1.15; min-width: 0;
+  filter: drop-shadow(2px 0 #fffefa) drop-shadow(-2px 0 #fffefa)
+    drop-shadow(0 2px #fffefa) drop-shadow(0 -2px #fffefa) drop-shadow(1px 3px 1.8px #79545738);
+}
 .journal-thumb { display: block; width: 100%; height: 100%; min-height: 0; min-width: 0; object-fit: contain; }
+.journal-thumb.journal-scene {
+  object-fit: cover; clip-path: ellipse(46% 45% at 50% 50%);
+  border-radius: 53% 47% 62% 38% / 41% 65% 35% 59%;
+}
 .journal-item-name {
-  position: relative; max-width: 100%; padding: 1px 5px; font: 400 1rem/1.4 var(--diary-hand);
-  color: #573f49; overflow-wrap: anywhere; white-space: normal;
+  position: relative; max-width: 98%; padding: 1px 3px 5px; font: 400 clamp(1.02rem,5.3cqi,1.28rem)/1.33 var(--diary-hand);
+  color: #70414f; overflow-wrap: anywhere; white-space: normal; text-wrap: balance;
   display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden;
+  text-shadow: 0 1px #fffdf7, 1px 0 #fffdf7, -1px 0 #fffdf7;
 }
-.journal-item-name.checked::before { content: "✓ "; color: var(--accent); font-size: .82em; }
-
-/* A tipped-in photograph, a postage stamp, a loose die-cut and a gingham slip. */
-.journal-tile[data-mount=print] {
-  z-index: 1; padding: 6px 6px 7px; transform: rotate(var(--lean)); background: #fffdf7;
-  border: 1px solid #dfd0bd; border-radius: 1px 3px 2px 1px;
-  box-shadow: 1px 3px 4px #80624b32, 0 1px #eddfc9;
+.journal-dish { display: inline-block; max-width:100%; vertical-align:top; white-space:nowrap; text-overflow:ellipsis; overflow:hidden; }
+.journal-item-name::before { content: "♡ "; color: #bd5576; font-size: .85em; }
+.journal-item-name::after {
+  content: ""; position: absolute; bottom: 2px; left: 14%; right: 5%; height: 6px;
+  transform: rotate(-2deg); border-bottom: 2px solid var(--stroke,#e6969d); border-radius: 50%;
 }
-[data-mount=print]::before {
-  content: ""; position: absolute; z-index: 1; top: -10px; left: 25%; width: 50%; height: 20px;
-  background: url("assets/diary/flower-tape-v1.webp") center / 100% 100% no-repeat;
-  transform: rotate(-3deg); pointer-events: none;
-}
-[data-mount=print] .journal-photo-mat {
-  background-color: var(--underlay);
-  background-image: radial-gradient(#fffafa91 1px, transparent 1.25px);
-  background-size: 7px 7px;
-}
-[data-mount=print] .journal-thumb { padding: 2px; filter: drop-shadow(0 2px 1px #846b5e38); }
-[data-mount=print] .journal-item-name { font-size: 1.12rem; transform: rotate(1deg); }
-.journal-tile[data-mount=stamp] {
-  z-index: 2; transform: rotate(var(--counter)); padding: 9px 8px 8px; color: #4f5974;
-  --stamp: #d9e6f5;
-  background: linear-gradient(var(--stamp),var(--stamp)) center / calc(100% - 8px) calc(100% - 8px) no-repeat,
-    radial-gradient(circle, var(--stamp) 62%, transparent 65%) top left / 9px 9px space;
-  filter: drop-shadow(1px 2px 1px #816b5a3b);
-}
-[data-arrangement=fan] [data-mount=stamp] { --stamp: #f4d6de; }
-[data-mount=stamp] .journal-photo-mat { aspect-ratio: 1; border: 1px dashed #7a7c915e; padding: 2px; }
-[data-mount=stamp] .journal-item-name { color: #4d4964; font-size: .94rem; }
-.journal-tile[data-mount=cutout] { z-index: 3; transform: rotate(var(--cut)); }
-[data-mount=cutout] .journal-photo-mat { aspect-ratio: 1.16; }
-[data-mount=cutout] .journal-thumb {
-  filter: drop-shadow(2px 0 white) drop-shadow(-2px 0 white) drop-shadow(0 -2px white) drop-shadow(1px 3px 1.5px #70575155);
-}
-[data-mount=cutout] .journal-item-name, [data-mount=gingham] .journal-item-name {
-  background: var(--notepaper); padding: 1px 9px 3px; transform: rotate(-4deg);
-  clip-path: polygon(0 8%,99% 0,97% 30%,100% 76%,97% 94%,2% 100%,3% 64%);
-}
-.journal-tile[data-mount=gingham] {
-  z-index: 2; transform: rotate(var(--lean)); padding: 6px;
-  background-color: #e0e6d7;
-  background-image: repeating-linear-gradient(0deg,#fff8 0 3px,transparent 3px 8px),
-    repeating-linear-gradient(90deg,#fff8 0 3px,transparent 3px 8px);
-  border-radius: 2% 3% 12% 4% / 3% 2% 3% 2%; box-shadow: 1px 2px 2px #6a64472b;
-}
-[data-mount=gingham] .journal-item-name { background: #fcfaf1; }
+.journal-tile[data-place="1"] { transform: rotate(var(--lean)); }
+.journal-tile[data-place="2"] { transform: rotate(var(--counter)); --stroke:#99bdae; }
+.journal-tile[data-place="3"] { transform: rotate(var(--cut)); --stroke:#c9a8d6; }
+.journal-tile[data-place="4"] { transform: rotate(var(--lean)); --stroke:#e9b46c; }
+.journal-tile[data-place="2"] .journal-item-name { color:#44675d; font-size:1rem; }
+.journal-tile[data-place="3"] .journal-item-name { color:#685174; }
+.journal-tile[data-place="2"] .journal-photo-mat { aspect-ratio:1; }
+.journal-tile[data-place="1"] .journal-item-name { transform:rotate(2deg); }
+.journal-tile[data-place="3"] .journal-item-name { transform:rotate(-4deg); }
 
 /* The cascade follows a zigzag. In the fan the two smaller pieces meet the
    large photograph along its side and foot. Keep the reading order in the DOM. */

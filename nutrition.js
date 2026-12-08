@@ -152,6 +152,8 @@ function nutritionSummary(day) {
   if (mode==="window" && times.length) pieces.push("第一口 "+clockText(Math.min(...times)));
   if (mode==="window" && Number.isInteger(data.lastBite) && data.lastBite >= Math.max(...times)) pieces.push("最后一口 "+clockText(data.lastBite));
   if (mode!=="regular" && rows.length) pieces.push("已记 "+energyTotal(rows)+" 千卡"+(rows.some(r=>r.kcal===null)?"（待补）":""));
+  const fluid=fluidState(day);
+  if(fluid.total) pieces.push("饮用量 "+fluid.total+" mL");
   const workouts = Object.keys(data).filter(k=>homePattern.test(k)).length;
   if (workouts) pieces.push("居家运动 "+workouts+" 次");
   const details = rows.map(r=>clockText(r.time)+"　"+r.name+(mode==="regular"?"":"　"+(r.kcal===null?"待补":r.kcal+" 千卡")));
@@ -292,50 +294,40 @@ function editGoal(profile) {
   };
 }
 
-// Photo classification identifies a likely dish, not its weight. Each reference
-// portion is editable, and no estimate enters the diary without confirmation.
-const portionsByDish = [
-  [/chicken rice|bento|bibimbap|rice bowl|donburi|katsudon|gyudon/i,"米饭配菜",350,550],
-  [/fried rice|pilaf|biryani|paella|risotto|omurice/i,"炒饭或拌饭",300,540],
-  [/noodle|ramen|lamian|udon|pho\b|soba|laksa|chow mein/i,"汤面",450,450],
-  [/pasta|spaghetti|lasagna|macaroni|penne/i,"意面",300,480],
-  [/congee|porridge/i,"粥",250,120],
-  [/rice|onigiri/i,"米饭",150,195],
-  [/dumpling|jiaozi|gyoza|wonton/i,"饺子或馄饨",200,400],
-  [/baozi|mantou|steamed bun/i,"包子或馒头",100,230],
-  [/fried chicken|orange chicken|kung pao|chicken nugget/i,"调味鸡肉",150,330],
-  [/chicken|poultry/i,"鸡肉",120,210],
-  [/steak|beef/i,"牛肉",120,260],
-  [/pork|ribs|bacon/i,"猪肉",100,280],
-  [/shrimp|prawn/i,"虾仁",120,120],
-  [/salmon|fish|seafood/i,"鱼肉",120,200],
-  [/tofu|doufu/i,"豆腐",150,135],
-  [/egg|omelet/i,"鸡蛋",55,85],
-  [/salad/i,"蔬菜沙拉",200,140],
-  [/potato|yam/i,"薯类",150,140],
-  [/corn\b/i,"玉米",180,175],
-  [/soup|broth|dashi/i,"汤",250,100],
-  [/sushi/i,"寿司",200,320],
-  [/burger|sandwich/i,"汉堡或三明治",180,420],
-  [/bread|toast|bagel/i,"面包",60,160],
-  [/pizza/i,"披萨",120,320],
-  [/cake|pastry|cookie|donut|doughnut/i,"甜点",80,280],
-  [/latte|coffee|cappuccino/i,"牛奶咖啡",300,150],
-  [/milk tea|bubble tea/i,"奶茶",400,280],
-  [/yogurt/i,"酸奶",150,110],
-  [/ice cream/i,"冰淇淋",100,210],
-  [/apple|banana|fruit|melon/i,"水果",150,90]
+// Resolve specific dishes before their ingredients. Both camera and keyboard
+// use the same serving references, and possible alternatives are never added up.
+const photoFoods=[
+  [/fried rice|pilaf|biryani|paella|risotto|omurice/i,"炒饭"],
+  [/chicken rice|bento|bibimbap|rice bowl|donburi|katsudon|gyudon/i,"米饭配菜"],
+  [/pasta|spaghetti|lasagna|macaroni|penne/i,"意面"],[/chow mein|fried noodles|dandan|hot dry noodles/i,"炒面"],
+  [/noodle|ramen|lamian|udon|pho\b|soba|laksa/i,"汤面"],
+  [/congee|porridge/i,"粥"],[/rice pudding|rice cake|sticky rice|rice krispies/i,null],
+  [/\brice\b/i,"米饭"],[/wonton/i,"馄饨"],[/dumpling|jiaozi|gyoza|momo\b/i,"饺子"],
+  [/baozi|steamed bun/i,"包子"],[/mantou/i,"馒头"],[/burger/i,"汉堡"],[/sandwich/i,"三明治"],
+  [/fried chicken|chicken nugget/i,"炸鸡"],[/orange chicken|kung pao/i,"调味鸡肉"],
+  [/eggplant/i,"茄子"],[/egg drop soup/i,"蛋花汤"],[/fried egg|omelet/i,"煎蛋"],[/\beggs?\b/i,"鸡蛋"],
+  [/shrimp|prawn/i,"虾仁"],[/salmon/i,"三文鱼"],[/tuna/i,"金枪鱼"],[/sushi|maki roll/i,"寿司"],
+  [/steak|beef/i,"牛肉"],[/chicken|poultry/i,"鸡肉"],[/pork|ribs|bacon/i,"猪肉"],
+  [/fish|seafood/i,"鱼肉"],[/tofu|doufu/i,"豆腐"],[/salad/i,"蔬菜沙拉"],[/sweet potato/i,"红薯"],
+  [/french fries|potato wedges/i,"薯条"],[/potato|yam/i,"土豆"],[/\bcorn\b/i,"玉米"],
+  [/broccoli/i,"西兰花"],[/soup|broth|dashi/i,"汤"],[/pizza/i,"披萨"],[/cookie|biscuit/i,"饼干"],
+  [/cake|pastry|donut|doughnut/i,"蛋糕"],[/croissant/i,"可颂"],[/bagel/i,"贝果"],[/bread|toast/i,"面包"],
+  [/milk tea|bubble tea/i,"奶茶"],[/latte|flat white/i,"拿铁"],[/cappuccino/i,"卡布奇诺"],
+  [/coffee|americano|espresso/i,"美式"],[/yogurt/i,"酸奶"],[/ice cream/i,"冰淇淋"],
+  [/banana/i,"香蕉"],[/\bapple\b/i,"苹果"],[/watermelon/i,"西瓜"],[/fruit|melon/i,"水果"]
 ];
 function portionChoices(predictions) {
-  if (!predictions?.length || predictions[0].score < .16) return [];
-  const choices = [];
-  for (const p of predictions) {
-    if (p.score < .06) continue;
-    const match = portionsByDish.find(row=>row[0].test(p.name));
-    if (match && !choices.includes(match)) choices.push(match);
+  const choices=[];
+  for(const p of predictions||[]) {
+    const name=photoFoods.find(([pattern])=>pattern.test(p.name))?.[1];
+    if(!name || p.score<.045) continue;
+    const group=choices.find(x=>x.name===name);
+    if(group) group.score+=p.score;
+    else choices.push({name,score:p.score});
   }
-  // A bowl of noodles can score higher for its broth than for its main ingredient.
-  if (choices[0]?.[1] === "汤" && choices.some(item=>item[1]==="汤面")) choices.push(choices.shift());
+  choices.sort((a,b)=>b.score-a.score);
+  if(choices[0]?.name==="汤" && choices.some(x=>x.name==="汤面")) choices.push(choices.shift());
+  if(choices[0]?.name==="美式" && !choices.some(x=>x.name==="拿铁")) choices.splice(1,0,{name:"拿铁",score:0});
   return choices.slice(0,3);
 }
 function showDinner(day) {
@@ -370,7 +362,7 @@ function showDinner(day) {
 function intakeLog(day) {
   const regular=dietMode(day)==="regular";
   const rows=intakes(day);
-  const list=rows.map((r,i)=>'<button class="food-row" type="button" data-row="'+i+'"><span>'+clockText(r.time)+' · '+esc(r.kind)+'<small>'+esc(r.name)+'</small></span><b>'+(regular?"修改":r.kcal===null?"补热量":r.kcal+" 千卡")+'</b></button>').join("");
+  const list=rows.map((r,i)=>'<button class="food-row" type="button" data-row="'+i+'"><span>'+clockText(r.time)+' · '+esc(r.kind)+'<small>'+esc(r.name)+(r.ml?" · "+r.ml+" mL":"")+'</small></span><b>'+(regular?"修改":r.kcal===null?"补热量":r.kcal+" 千卡")+'</b></button>').join("");
   const form=nutritionSheet(formatMD(day)+" · 饮食明细",list+'<p>已记 '+(regular?rows.length+' 笔':energyTotal(rows)+' 千卡')+(rows.length?"，点任意一笔可修改。":"")+'</p>'+sheetSubmit("＋ 记一笔"));
   form.querySelectorAll("[data-row]").forEach(b=>b.onclick=()=>{
     form.closest("dialog").close();
@@ -396,9 +388,12 @@ function editIntake(day, id, preset={}, source=null) {
     '<img class="food-preview" alt="本次餐食" hidden><p role="status" data-estimate></p><div data-choices></div>'+
     '<div class="food-grid"><label'+(linked?' hidden':'')+'>餐次<select name="kind">'+options+'</select></label>'+timeInput(day,row.time??now)+'</div>'+
     '<label>吃了什么<input name="dish" maxlength="100" placeholder="例如，拿铁和两个鸡蛋" value="'+esc(row.name||"")+'"></label>'+
-    '<label'+(regular?' hidden':'')+'>整份热量（千卡）<input name="kcal" type="number" min="0" max="20000" step="1" inputmode="numeric" placeholder="不确定可以先留空" value="'+(row.kcal??"")+'"></label>'+
-    '<div data-portion hidden><label>参考份量（克）<input name="grams" type="number" min="1" max="5000" step="1" inputmode="numeric"></label></div>'+
-    (mode==="window" && !linked?'<p>按实际进食时间确认，0 千卡饮品不启动窗口。</p>':"")+
+    '<div data-reference hidden></div><div data-portion hidden><label><span data-unit></span><input name="grams" type="number" min="0.1" max="5000" step="0.1" inputmode="decimal"></label>'+
+    '<div class="cup-options"><button type="button" data-factor="0.5">半份</button><button type="button" data-factor="1">一份</button><button type="button" data-factor="1.5">一份半</button></div></div>'+
+    '<div class="food-grid intake-amounts"><label'+(regular?' hidden':'')+'>整份热量（千卡）<input name="kcal" type="number" min="0" max="20000" step="1" inputmode="numeric" placeholder="可留空或手填" value="'+(row.kcal??"")+'"></label>'+
+    '<label data-fluid-box hidden>计入饮用量（mL）<input name="ml" type="number" inputmode="numeric" min="0" max="10000" placeholder="不计可留空"></label></div>'+
+    '<div class="drink-reminder"><div><span data-fluids></span><button type="button" data-add-water>随餐喝了水？</button></div><p data-tip></p></div>'+
+    (regular?"":'<details class="food-help"><summary>热量参考怎么算？</summary><p>按可食部分和常见份量估算。米饭、肉类按熟重，燕麦片按干重。照片不能测重，油、糖、酱料和品牌会影响结果。饮料按实际喝下的容量计算。可用包装标示的热量覆盖参考值。</p><a href="https://fdc.nal.usda.gov/download-datasets/" target="_blank" rel="noopener noreferrer">基础食材参考 USDA FoodData Central</a><p>复合餐食按示例配方粗估。未识别全时请补全名称或手填总热量。</p></details>')+
     sheetSubmit("确认记录")+(old?'<button type="button" data-remove>删除这笔饮食</button>':""));
   const f=form.elements;
   const status=form.querySelector("[data-estimate]");
@@ -413,61 +408,55 @@ function editIntake(day, id, preset={}, source=null) {
   }
   f.kind.onchange=updateButton;
   updateButton();
-  f.dish.oninput=f.kcal.oninput=()=>{changed=true;status.textContent="按你填写的内容记录。";form.querySelector("[data-portion]").hidden=true;f.grams.value="";};
+  const guide=attachFoodGuide(form,day,row,regular,!!old || preset.kcal!=null,linked || id || preset.kind);
+  const choices=form.querySelector("[data-choices]");
+  function touched() {
+    changed=true;delete f.dish.dataset.auto;status.textContent="";choices.replaceChildren();
+  }
+  f.dish.oninput=e=>{touched();if(!e.isComposing) guide.read();};
+  f.dish.addEventListener("compositionend",()=>guide.read());
+  for(const input of [f.kcal,f.ml,f.grams]) input.addEventListener("input",touched);
   async function estimate(canvas,stamp) {
     preview.src=canvas.toDataURL("image/jpeg",.75);
     preview.hidden=false;
-    if(regular) {status.textContent="确认后，照片会做成贴纸放入当天手账。";return;}
-    status.textContent="正在本机识别，首次需加载约 5 MB…";
+    status.textContent="正在本机识别食物…";
     const predictions=await recognizeFood(canvas).catch(()=>null);
     if(!form.isConnected || stamp!==version || changed || confirmButton.disabled) return;
     const guesses=portionChoices(predictions);
     if(!guesses.length) {
-      status.textContent=predictions?"没认准这份食物，请核对名称并填写热量。":"识别暂时不可用，可以直接填热量。";
+      status.textContent="没认准。可以写下食物，或点选常用项。";
+      for(const name of ["美式","拿铁","鸡蛋","米饭配菜"]) {
+        const b=document.createElement("button");b.type="button";b.textContent=name;
+        b.onclick=()=>choose(name);choices.append(b);
+      }
       return;
     }
-    function choose(guess) {
-      const [,name,grams,kcal] = guess;
-      status.textContent = "可能是"+name+"。按参考份量粗估，请核对品种、克数和油酱。";
-      f.dish.value = name;
-      f.kcal.value = kcal;
-      f.grams.value = grams;
-      form.querySelector("[data-portion]").hidden = false;
-      f.grams.oninput = ()=>{f.kcal.value=f.grams.value?Math.round(kcal*f.grams.value/grams):"";};
+    function choose(name) {
+      guide.select(name);f.dish.dataset.auto="yes";
+      status.textContent=regular?"核对一下餐食名称。":"按常见份量估算，可补写配菜，点食物改份量。";
+      for(const b of choices.children) b.setAttribute("aria-pressed",b.textContent===name);
     }
-    const alternatives = form.querySelector("[data-choices]");
-    if (guesses.length>1) guesses.forEach(guess=>{
-      const option=document.createElement("button");
-      option.type="button";
-      option.textContent=guess[1];
-      option.onclick=()=>choose(guess);
-      alternatives.append(option);
-    });
-    if (old) {
-      status.textContent="已保留上次记录，点候选食物可改用这次估算。";
-      if (guesses.length===1) {
-        const reuse=document.createElement("button");
-        reuse.type="button";
-        reuse.textContent=guesses[0][1]+" · 约 "+guesses[0][3]+" 千卡";
-        reuse.onclick=()=>choose(guesses[0]);
-        alternatives.append(reuse);
-      }
-    } else choose(guesses[0]);
+    const uncertain=guesses[0].score<.15 || guesses[0].score<(predictions[0].score*.45);
+    const keep=!!f.dish.value || f.kcal.value!=="" || f.ml.value!=="";
+    if(guesses.length>1 || uncertain || keep) for(const guess of guesses) {
+      const b=document.createElement("button");
+      b.type="button"; b.textContent=guess.name; b.onclick=()=>choose(guess.name); choices.append(b);
+    }
+    if(keep) status.textContent="已保留原记录，点下面的食物才会替换。";
+    else if(uncertain) status.textContent="不太确定，点选食物或直接写名称。";
+    else choose(guesses[0].name);
   }
   if(source) estimate(source,version);
   form.querySelectorAll("[type=file]").forEach(input=>input.onchange=async()=>{
     if(!input.files.length) return;
-    const stamp=++version;
-    confirmButton.disabled=true;
-    changed=false;
-    picked=null;
-    preview.hidden=true;
-    f.dish.value=f.kcal.value=f.grams.value="";
-    form.querySelector("[data-choices]").replaceChildren();
-    form.querySelector("[data-portion]").hidden=true;
+    const stamp=++version, file=input.files[0];
+    input.value="";
+    confirmButton.disabled=true; changed=false;
+    choices.replaceChildren();
     try {
-      const canvas=await decodeMealPhoto(input.files[0]);
-      if(stamp!==version) return;
+      const canvas=await decodeMealPhoto(file);
+      if(stamp!==version || !form.isConnected) return;
+      if(picked && !changed && f.dish.dataset.auto==="yes") {f.dish.value=""; guide.clear();}
       picked=canvas;
       estimate(canvas,stamp);
     } catch(err) {status.textContent=err.message;}
@@ -486,6 +475,7 @@ function editIntake(day, id, preset={}, source=null) {
     if(!id && existing && !confirm(f.kind.value+"已记过「"+existing.name+"」，要用这次内容更新吗？")) return;
     const item={time:timeValue(form),kind:f.kind.value,name:f.dish.value.trim()||f.kind.value,
       kcal:regular?(existing?.kcal??null):f.kcal.value===""?null:Number(f.kcal.value)};
+    if(Number(f.ml.value)>0) item.ml=Number(f.ml.value);
     confirmButton.disabled=true;
     form.querySelector("[data-close]").disabled=true;
     form.closest("dialog").oncancel=event=>event.preventDefault();
@@ -494,7 +484,7 @@ function editIntake(day, id, preset={}, source=null) {
     try {
       if(picked) {
         let sticker;
-        try {sticker=await cutMealSticker(picked);} catch {sticker=framedPhoto(picked);}
+        try {sticker=await cutMealSticker(picked);} catch {sticker=scenePhoto(picked);}
         const blob=await encodeSticker(sticker);
         if(epoch!==photoEpoch || !form.isConnected) return;
         await saveMealSticker(day,meal || field,blob);
@@ -520,7 +510,7 @@ function editIntake(day, id, preset={}, source=null) {
   };
 }
 function startNutrition() {
-  const actions={add:editIntake,log:intakeLog,clock:editWindow,home:editHome,dinner:showDinner,goal:editGoal};
+  const actions={cup:quickWater,water:editWater,add:editIntake,log:intakeLog,clock:editWindow,home:editHome,dinner:showDinner,goal:editGoal};
   app.addEventListener("click",event=>{
     const habit=event.target.closest("[data-habit]");
     if(habit && !isFuture(selected) && (!cloudMode || cloudState==="ready") && dietFor(selected)?.actions.includes(habit.dataset.habit)) {

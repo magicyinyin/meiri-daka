@@ -155,3 +155,42 @@ body:has(.food-sheet[open]) { overflow:hidden; }
   .focus-card:has(.meal-quick) .photo-capture { padding:6px 10px; }
   .focus-card:has(.meal-quick) .photo-library { padding:4px; }
 }
+
+/* Keep estimates and hydration inside the existing meal confirmation. */
+.food-sheet [data-reference], .drink-reminder, .fluid-panel {
+  border-radius: 16px; background:#f5effb; padding:8px 12px; margin:9px 0;
+}
+.guide-title, .food-sheet .guide-item, .drink-reminder > div, .fluid-panel, .cup-options {
+  display:flex; justify-content:space-between; align-items:center; gap:6px;
+}
+.guide-title b, .fluid-panel b { font:400 1.08rem/1.4 var(--diary-hand); }
+.guide-title small { font-size:.8rem; color:#6a587a; }
+.food-sheet .guide-item { width:100%; padding:5px 0; font-size:.92rem; line-height:1.4; text-align:left; border-top:1px dashed #dbcde3; margin-top:4px; }
+.guide-item span:last-child { white-space:nowrap; color:#644884; }
+.food-sheet [data-reference] p, .food-sheet .drink-reminder p { font-size:.85rem; margin:3px 0; }
+.food-sheet [data-choices] button[aria-pressed=true], .food-sheet .cup-options button:active { background:#694c8c; color:white; }
+.food-sheet .cup-options button, .food-sheet [data-use] { flex:1; min-height:44px; padding:7px; background:#f3eaf8; color:#614078; border-radius:13px; font-size:.92rem; }
+.food-sheet [data-use] { max-width:105px; background:#fff; }
+.food-sheet [data-portion] { margin-bottom:10px; }
+.food-sheet .intake-amounts:has(> label[hidden]) { grid-template-columns:minmax(0,1fr); }
+.drink-reminder, .fluid-panel { background:#e9f4fa; color:#365769; font-size:.92rem; }
+.drink-reminder button, .nutrition .fluid-panel button:last-child {
+  font-size:.9rem; color:#355577; background: #d5e8f5; padding:6px 10px; border-radius:12px; white-space:nowrap;
+}
+.fluid-panel button:first-child { text-align:left; min-width:0; }
+.fluid-panel small { display:block; margin-top:4px; font-size:.84rem; }
+.food-sheet .food-help { font-size:.85rem; margin:6px 0 0; }
+.food-help summary { min-height:36px; padding:7px 0; }
+.food-sheet:has([data-reference]) .food-preview { height:105px; }
+.food-sheet:has([data-reference]) header { padding-top:8px; }
+.food-sheet:has([data-reference]) [data-estimate] { margin:3px 0 7px; font-size:.85rem; }
+.food-sheet:has([data-reference]) .food-confirm { margin-top:5px; }
+.food-sheet .food-row span { min-width:0; overflow-wrap:anywhere; }
+.food-sheet .food-row button { flex-shrink:0; }
+.food-sheet:has([data-reference]) { scroll-padding:70px 0 84px; }
+.food-sheet:has([data-reference]) .food-confirm {
+  position: sticky; bottom:0; z-index:1; box-shadow:0 9px 0 9px #fffdf8,0 -5px 10px 2px #fffdf8;
+}
+.food-sheet:has([data-reference]) .food-grid:has([name=time]) { margin-top:4px; }
+.food-sheet:has([data-reference]) .food-grid label { margin:4px 0; }
+.food-sheet:has([data-reference]) .food-preview { height:90px; }
