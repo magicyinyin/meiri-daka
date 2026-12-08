@@ -69,7 +69,7 @@ function bookProfile() {
     '<label class="book-button backup-picker">导入本机手账<input type="file" data-book-import accept=".daka"></label>' :
     '<p class="book-sub">备份包含体重、饮食、计划、备忘和贴纸，请妥善保管。你可以自行导入登录后的手账。</p>' +
     '<button class="book-button" data-act="book-export">导出本机手账</button>';
-  return '<main class="book-main"><div class="review-head"><h1 class="book-heading">我的</h1><span class="review-brand"><img src="assets/diary/luobo-180-v1.png" alt="" width="32" height="32">一口一页</span></div>' + weightLink() + '<section class="account-card profile-options">' + login +
+  return '<main class="book-main"><div class="review-head"><h1 class="book-heading">我的</h1><span class="review-brand"><img src="assets/diary/luobo-180-v2.png" alt="" width="32" height="32">一口一页</span></div>' + weightLink() + '<section class="account-card profile-options">' + login +
     '<button class="book-button" data-act="choose-diet">饮食目标与模板 · '+dietModes[dietMode(todayKey())][0]+'</button>' +
     (dietMode(todayKey())==="regular" ? "" : '<button type="button" class="book-button" data-food="goal">每日热量目标 · ' + (energyGoal(todayKey()) || '估算') + '</button>') +
     '<p class="book-notice" role="status" data-cloud-status></p></section>' + planEditorSection() +
@@ -82,7 +82,7 @@ function bookProfile() {
 function bookGate() {
   var waiting = cloudState === "loading";
   var err = cloudState === "error";
-  return '<main class="book-main login-brand"><img src="assets/diary/luobo-180-v1.png" width="100" height="100" alt=""><h1 class="book-heading">一口一页</h1><p class="login-motto">拍照记三餐，把今天贴进手账。</p><section class="cloud-gate"><h2>' +
+  return '<main class="book-main login-brand"><img src="assets/diary/luobo-180-v2.png" width="100" height="100" alt=""><h1 class="book-heading">一口一页</h1><p class="login-motto">拍照记三餐，把今天贴进手账。</p><section class="cloud-gate"><h2>' +
     (waiting ? '正在打开手账…' : err ? '暂时连不上手账' : '打开自己的手账') + '</h2>' +
     (waiting ? '' : '<p class="book-sub">' + (err ? esc(cloudMessage) : '用自己的 ChatGPT 账号登录，就能在手机和其他设备上查看同一本手账。') + '</p><div class="book-actions">' +
     (err ? '<button class="book-button primary" data-act="refresh-cloud">重新连接</button>' : '<a class="book-button primary" href="/signin-with-chatgpt?return_to=%2F">使用 ChatGPT 登录</a>') +

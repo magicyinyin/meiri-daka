@@ -47,7 +47,7 @@ function renderDietSetup() {
   const groups=dietGroups.map(([title,choices])=>'<details><summary>'+title+'<span></span></summary><div>'+
     Object.entries(choices).map(([key,label])=>'<button type="button" data-choice="'+key+'" aria-pressed="'+chosen.has(key)+'">'+label+'</button>').join("")+'</div></details>').join("");
   app.innerHTML='<main class="diet-setup" data-diet-setup><form autocomplete="off">'+
-    '<div class="diet-nav"><b class="review-brand"><img src="assets/diary/luobo-180-v1.png" alt="" width="32" height="32">一口一页</b><button type="button" data-back>上一步</button><span></span></div>'+
+    '<div class="diet-nav"><b class="review-brand"><img src="assets/diary/luobo-180-v2.png" alt="" width="32" height="32">一口一页</b><button type="button" data-back>上一步</button><span></span></div>'+
     '<header><div><h1 tabindex="-1"></h1><p></p></div><img alt="" src="assets/diary/luobo-tilt-v1.webp"></header>'+
     '<div class="diet-page"><div class="diet-paper"><h2>我的身体资料</h2>'+
     [["height","身高","厘米",100,250],["weight","体重","公斤",30,350],["age","年龄","岁",1,120]].map(([key,label,unit,min,max])=>

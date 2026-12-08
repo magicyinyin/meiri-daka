@@ -1,7 +1,7 @@
 :root {
   --book-paper: #fffdf8;
-  --book-blue: #edf5fc;
-  --book-border: #dbd5e7;
+  --book-tint: #fffaf3;
+  --book-border: var(--line);
   --book-nav-height: 64px;
   --book-clearance: calc(var(--book-nav-height) + 20px + env(safe-area-inset-bottom, 0px));
 }
@@ -28,8 +28,8 @@ html:has(.book-nav) {
   border: 1px solid var(--book-border);
   border-bottom: 0;
   border-radius: 20px 20px 0 0;
-  background: #fffdfc;
-  box-shadow: 0 -2px 14px rgb(66 46 86 / 6%);
+  background: #fffcf7;
+  box-shadow: 0 -2px 14px rgb(91 51 34 / 6%);
 }
 
 .book-nav button {
@@ -45,7 +45,7 @@ html:has(.book-nav) {
   border: 0;
   border-radius: 16px;
   background: transparent;
-  color: var(--muted, #6b6078);
+  color: var(--muted);
   font: inherit;
   font-size: .8125rem;
   font-weight: 550;
@@ -60,8 +60,8 @@ html:has(.book-nav) {
 }
 
 .book-nav button[aria-current="page"] {
-  background: var(--pine-soft, #eee5ff);
-  color: #573582;
+  background: var(--accent-soft);
+  color: var(--accent-ink);
   font-weight: 700;
 }
 
@@ -74,7 +74,7 @@ html:has(.book-nav) {
   width: min(520px, 100%);
   margin: 0 auto;
   padding: calc(20px + env(safe-area-inset-top)) max(clamp(15px, 4.8vw, 24px), env(safe-area-inset-right)) 18px max(clamp(15px, 4.8vw, 24px), env(safe-area-inset-left));
-  color: var(--ink, #342846);
+  color: var(--ink);
   overflow-wrap: anywhere;
 }
 
@@ -85,7 +85,7 @@ html:has(.book-nav) {
 h1.book-heading,
 .book-heading h1 {
   margin-top: 0;
-  color: var(--ink, #342846);
+  color: var(--ink);
   font-size: clamp(1.75rem, 7.2vw, 2.25rem);
   font-weight: 750;
   line-height: 1.2;
@@ -99,7 +99,7 @@ h1.book-heading,
   padding: clamp(14px, 4.4vw, 20px);
   border: 1px solid var(--book-border);
   border-radius: 18px;
-  background-color: #fffdfd;
+  background-color: #fffcf7;
 }
 
 .account-card h2,
@@ -120,13 +120,13 @@ h1.book-heading,
 .day-note > :last-child { margin-bottom: 0; }
 
 .cloud-gate {
-  border-color: #c9d9e8;
-  background-color: var(--book-blue);
+  border-color: var(--line);
+  background-color: var(--book-tint);
 }
 
 .book-sub,
 .book-notice {
-  color: var(--muted, #6b6078);
+  color: var(--muted);
   font-size: .875rem;
   line-height: 1.65;
 }
@@ -134,8 +134,8 @@ h1.book-heading,
 .book-notice:not(:empty) {
   padding: 8px 11px;
   border-radius: 10px;
-  color: #49435b;
-  background: #f2edf6;
+  color: var(--ink);
+  background: var(--field);
 }
 
 .book-notice:empty { display: none; }
@@ -152,10 +152,10 @@ h1.book-heading,
 .note-form button {
   min-height: 44px;
   padding: 9px 15px;
-  border: 1px solid #cfc2de;
+  border: 1px solid var(--edge);
   border-radius: 12px;
-  color: #513474;
-  background: #f4eefe;
+  color: var(--accent-ink);
+  background: var(--field);
   font: inherit;
   font-size: .9375rem;
   font-weight: 600;
@@ -165,8 +165,8 @@ h1.book-heading,
 .book-button.primary,
 .note-form button[type="submit"] {
   color: #fff;
-  border-color: #654497;
-  background: #654497;
+  border-color: var(--accent);
+  background: var(--accent);
 }
 
 .book-button:disabled,
@@ -196,10 +196,10 @@ h1.book-heading,
   max-width: 100%;
   min-height: 44px;
   padding: 10px 12px;
-  border: 1px solid #ccbed9;
+  border: 1px solid var(--edge);
   border-radius: 12px;
   background: white;
-  color: var(--ink, #342846);
+  color: var(--ink);
   font: inherit;
   font-size: max(16px, 1rem);
   line-height: 1.55;
@@ -214,7 +214,7 @@ h1.book-heading,
 .book-button:focus-visible,
 .book-nav button:focus-visible,
 .note-form textarea:focus-visible {
-  outline: 2px solid var(--pine, #654497);
+  outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
 
@@ -245,7 +245,7 @@ h1.book-heading,
 .memo-editor input,
 .memo-editor textarea,
 .memo-search input {
-  width: 100%; min-height: 44px; padding: 8px 11px; border: 1px solid #cebed7;
+  width: 100%; min-height: 44px; padding: 8px 11px; border: 1px solid var(--edge);
   border-radius: 10px; background: white; color: var(--ink); font: inherit; font-size: max(16px, 1rem); font-weight: 400;
 }
 .memo-editor textarea { resize: vertical; line-height: 1.6; }
@@ -270,7 +270,7 @@ h1.book-heading,
   padding: 5px 18px;
 }
 .book-switch button[aria-pressed="true"] {
-  color: var(--pine);
+  color: var(--accent);
   border-color: var(--book-border);
   background: var(--book-paper);
 }
@@ -295,7 +295,7 @@ details.day-note:not([open]), details.account-card:not([open]) { padding-block: 
   font-weight: 400;
 }
 .book-nav button { font-size: .98rem; }
-body:has(.scrapbook) .book-nav button[aria-current=page] { background: #fae3e7; color: #823f55; }
+body:has(.scrapbook) .book-nav button[aria-current=page] { background: var(--accent-soft); color: var(--accent-ink); }
 .scrapbook .memo-library { padding-block: 10px 18px; }
 .scrapbook .memo-record > summary span, .scrapbook .memo-body { font: 400 1.08rem/1.65 var(--diary-hand); }
 .scrapbook .memo-topic-group h2 { font-size: 1.08rem; color: #845566; }

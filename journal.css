@@ -46,8 +46,8 @@ body:has(.scrapbook) {
 }
 .scrapbook .book-switch button {
   border-radius: 9px 9px 0 0; min-height: 44px; padding: 7px 15px 6px;
-  border: 1px solid #d8cfdb; border-bottom: 0; background: #eee8f5;
-  font: 400 1rem/1.35 var(--diary-hand); color: #65566e; transform: rotate(1.5deg); transform-origin: bottom left;
+  border: 1px solid #d2ddc1; border-bottom: 0; background: #eaf1dc;
+  font: 400 1rem/1.35 var(--diary-hand); color: var(--muted); transform: rotate(1.5deg); transform-origin: bottom left;
 }
 .scrapbook .book-switch button[aria-pressed=true] {
   background: #facfd3; border-color: #ddb2b6; color: #633d48;
@@ -145,7 +145,7 @@ button.journal-weather { min-height: 34px; padding: 2px; border: 0; border-botto
   position: relative; padding: 14px 13px 13px; background: #eaf2f9; color: #424b65;
   border-radius: 3px 5px 6px 2px; box-shadow: 1px 2px 1px #74656715; transform: rotate(.75deg);
 }
-.journal-memo:nth-child(even) { background: #f0eaf9; transform: rotate(-.8deg); }
+.journal-memo:nth-child(even) { background: #edf3e5; transform: rotate(-.8deg); }
 .journal-memo::before { left: auto; right: 13px; width: 30px; height: 9px; transform: rotate(8deg); }
 .journal-memo h3 { display: inline; padding-bottom: 2px; border-bottom: 2px solid #b6cbe2; font: 400 1.11rem/1.5 var(--diary-hand); }
 .journal-memo p { margin: 7px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; font: 400 1rem/1.65 var(--diary-hand); }
@@ -366,7 +366,7 @@ button.journal-character {
 .journal-character:focus-visible {outline:2px solid var(--accent);outline-offset:2px}
 .food-sheet .luobo-picker h3 {color:#72495b;font-size:1.1rem;margin:9px 0 5px}
 .luobo-toolbar {display:flex;align-items:center;justify-content:space-between;gap:4px;font-size:.88rem;color:#755165}
-.luobo-picker .luobo-toolbar button {font-size:.875rem;color:#765094;text-decoration:underline;text-underline-offset:3px}
+.luobo-picker .luobo-toolbar button {font-size:.875rem;color:var(--accent-ink);text-decoration:underline;text-underline-offset:3px}
 .luobo-grid {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
 .luobo-grid button[data-pose] {display:flex;position:relative;flex-direction:column;align-items:center;justify-content:space-between;gap:4px;padding:6px 3px;border-radius:15px;line-height:1.35;font:400 .92rem/1.4 var(--diary-hand)}
 .luobo-grid img {width:100%;aspect-ratio:1;object-fit:contain;display:block}
