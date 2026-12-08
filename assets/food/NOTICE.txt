@@ -1,0 +1,6 @@
+Google AIY Food V1, Google, 2020. Apache License 2.0.
+https://www.kaggle.com/models/google/aiy/tfLite/vision-classifier-food-v1/1
+Modified for this application: MobileNet V1 convolution kernels transposed to
+channels-last, quantized symmetrically to signed 8-bit per output channel.
+The file includes the original English class labels, strides, scales and biases.
+Portion and energy estimates in the application are separate from this model.

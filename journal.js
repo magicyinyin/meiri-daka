@@ -38,6 +38,7 @@
       if (Array.isArray(activities[day]) && activities[day].some(function (item) { return typeof item === "string" && item.trim(); })) itemsForDay(day);
     });
     Object.keys(handlers.weather || {}).forEach(itemsForDay);
+    Object.keys(handlers.summaries || {}).forEach(itemsForDay);
     if (handlers.today) itemsForDay(handlers.today);
     var records = entries.slice();
     Object.keys(memos).forEach(function (day) {
@@ -300,7 +301,9 @@
       if (note) block.append(note);
       if (memoGroup.childElementCount) block.append(memoGroup);
       if (checks.childElementCount) block.append(checks);
-      if (!noteText && !items.length && !checks.childElementCount) {
+      var summary = (handlers.summaries || {})[day];
+      if (summary) block.append(element("p", "journal-nutrition", summary));
+      if (!noteText && !items.length && !checks.childElementCount && !summary) {
         block.classList.add("journal-unwritten");
         var blank = element("div", "journal-blank");
         blank.append(element("p", "", "今天的纸页还是空的。"));

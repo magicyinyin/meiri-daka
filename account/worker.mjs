@@ -18,7 +18,7 @@ const cardIds = new Set([
 const customId = id => typeof id === "string" && /^custom_[A-Za-z0-9_-]{8,64}$/.test(id);
 const memoId = id => typeof id === "string" && /^memo_[A-Za-z0-9_-]{8,64}$/.test(id);
 function validPhotoField(id) {
-  return typeof id === "string" && (cardIds.has(id) || customId(id) || memoId(id) ||
+  return typeof id === "string" && (cardIds.has(id) || customId(id) || memoId(id) || /^eat_[A-Za-z0-9_-]{8,64}$/.test(id) ||
     /^extra_[A-Za-z0-9_-]{1,39}$/.test(id));
 }
 const dict = value => value !== null && typeof value === "object" && !Array.isArray(value);
@@ -53,6 +53,17 @@ function validFieldChange(change) {
   if (!allowedKeys(change, ["day","field","value"]) || !validDay(change.day)) return false;
   const { field, value } = change;
   if (!Object.hasOwn(change, "value")) return false;
+  if (typeof field !== "string") return false;
+  if (field === "energyGoal") return value === null || value === 0 || Number.isInteger(value) && value >= 1200 && value <= 6000;
+  if (field === "firstBite" || field === "lastBite" || /^home_[A-Za-z0-9_-]{8,64}$/.test(field)) {
+    return value === null || Number.isInteger(value) && value >= 0 && value < 1440;
+  }
+  if (/^eat_[A-Za-z0-9_-]{8,64}$/.test(field)) {
+    return value === null || allowedKeys(value, ["time","kind","name","kcal"]) &&
+      Number.isInteger(value.time) && value.time >= 0 && value.time < 1440 &&
+      ["早餐","午餐","晚餐","加餐","饮料","第一餐","第二餐"].includes(value.kind) && shortText(value.name,100) &&
+      (value.kcal === null || Number.isInteger(value.kcal) && value.kcal >= 0 && value.kcal <= 20000);
+  }
   if (field === "journalArrangement") return value === null || value === "cascade" || value === "fan";
   if (field === "weatherStamp") return value === null || (typeof value === "string" && /^[晴大部朗多云阴雾毛雨雪阵雷]+ · -?\d{1,2}°C$/.test(value) && value.length < 25);
   if (typeof field === "string" && field.startsWith("label_")) {

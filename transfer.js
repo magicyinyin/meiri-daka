@@ -12,7 +12,7 @@
   function backupMemoId(field) { return /^memo_[A-Za-z0-9_-]{8,64}$/.test(field); }
 
   function backupStickerField(field) {
-    return typeof field === "string" && (Object.hasOwn(CARDS, field) || customPlanId(field) || backupMemoId(field) ||
+    return typeof field === "string" && (Object.hasOwn(CARDS, field) || customPlanId(field) || backupMemoId(field) || /^eat_[A-Za-z0-9_-]{8,64}$/.test(field) ||
       /^extra_[A-Za-z0-9_-]{1,39}$/.test(field));
   }
 
@@ -81,6 +81,16 @@
           backupCheck(value && typeof value.title === "string" && value.title.length <= 120 &&
             typeof value.body === "string" && value.body.length <= 3000 && (value.title.trim() || value.body.trim()) &&
             Object.keys(value).every(k => k === "title" || k === "body"));
+        } else if (field === "energyGoal") {
+          backupCheck(value === 0 || Number.isInteger(value) && value >= 1200 && value <= 6000);
+        } else if (field === "firstBite" || field === "lastBite" || /^home_[A-Za-z0-9_-]{8,64}$/.test(field)) {
+          backupCheck(Number.isInteger(value) && value >= 0 && value < 1440);
+        } else if (/^eat_[A-Za-z0-9_-]{8,64}$/.test(field)) {
+          backupCheck(value && Number.isInteger(value.time) && value.time >= 0 && value.time < 1440 &&
+            ["早餐","午餐","晚餐","加餐","饮料","第一餐","第二餐"].includes(value.kind) &&
+            typeof value.name === "string" && value.name.trim() && value.name.length <= 100 &&
+            (value.kcal === null || Number.isInteger(value.kcal) && value.kcal >= 0 && value.kcal <= 20000) &&
+            Object.keys(value).every(k=>["time","kind","name","kcal"].includes(k)));
         } else if (field === "journalArrangement") {
           backupCheck(value === "cascade" || value === "fan");
         } else if (field === "weatherStamp") {

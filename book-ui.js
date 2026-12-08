@@ -27,6 +27,7 @@ function bookNav() {
 
 function bookItemLabel(day, field) {
   var record = db.days[day] || {};
+  if (intakePattern.test(field)) return record[field]?.name || record["label_" + field] || "饮食";
   if (recMemo(field)) {
     var memo = memoDayEntries(day, record).find(function (item) { return item.field === field; });
     return memo && memo.label || record["label_" + field] || "生活备忘";
@@ -80,6 +81,7 @@ function bookProfile() {
     '<p class="book-sub">备份包含本机的勾选、计划、备忘和贴纸。你可以自行导入登录后的手账。</p>' +
     '<button class="book-button" data-act="book-export">导出本机手账</button>';
   return '<main class="book-main"><h1 class="book-heading">我的</h1><section class="account-card">' + login +
+    '<button type="button" class="book-button" data-food="goal">每日热量目标 · ' + (energyGoal(todayKey()) || '估算') + '</button>' +
     '<p class="book-notice" role="status" data-cloud-status></p></section>' + planEditorSection() +
     (weatherEnabled() ? '<button type="button" class="book-button" data-act="weather-off">关闭本机自动天气</button>' : '') +
     '<details class="account-card"><summary>手账数据</summary>' + data +
@@ -108,7 +110,7 @@ function bookCloudStatus() {
 }
 
 async function bookDrawDays(container, stamp) {
-  var notes = {}, memos = {}, weather = {};
+  var notes = {}, memos = {}, weather = {}, summaries = {};
   var photos = [], imageReadFailed = false;
   try {
     photos = cloudMode ? await cloudJournalEntries() : await listGuestStickerEntries();
@@ -121,6 +123,8 @@ async function bookDrawDays(container, stamp) {
   });
   Object.entries(db.days).forEach(function (pair) {
     var day = pair[0], record = pair[1];
+    var summary = nutritionSummary(day);
+    if (summary) summaries[day] = summary;
     if (record.weatherStamp) weather[day] = record.weatherStamp;
     notes[day] = record.journalNote || "";
     memos[day] = memoDayEntries(day, record);
@@ -142,7 +146,7 @@ async function bookDrawDays(container, stamp) {
     });
   });
   var dispose = await renderJournal(container, Array.from(bySlot.values()), {
-    today:todayKey(), initialDay:journalReadingDay, notes:notes, memos:memos, weather:weather,
+    today:todayKey(), initialDay:journalReadingDay, notes:notes, memos:memos, weather:weather, summaries:summaries,
     dateBar:app.querySelector("[data-diary-dates]"),
     arrangeBar:app.querySelector(".book-switch"),
     arrangementForDay:function (day) { return (db.days[day] || {}).journalArrangement; },
@@ -197,7 +201,7 @@ function renderBook(keepScroll) {
   if (bookDispose) { bookDispose(); bookDispose = null; }
   if (cloudMode && cloudState !== "ready") app.innerHTML = bookGate();
   else if (bookTab === "today") {
-    app.innerHTML = '<header class="top">' + (bookNeedsFirstPlan() ? '<div class="col"><p class="eyebrow">' + WEEK_LONG[weekdayIndex(selected)] + '</p><h1>' + formatMD(selected) + '</h1></div>' : header(weekOpen)) + '</header><main class="col">' + (bookNeedsFirstPlan() ? bookFirstPlan() + extrasSection(get(selected), isFuture(selected)) : main(detailId)) +
+    app.innerHTML = '<header class="top">' + (bookNeedsFirstPlan() ? '<div class="col"><p class="eyebrow">' + WEEK_LONG[weekdayIndex(selected)] + '</p><h1>' + formatMD(selected) + '</h1></div>' : header(weekOpen)) + '</header><main class="col">' + nutritionPanel(selected) + (bookNeedsFirstPlan() ? bookFirstPlan() + extrasSection(get(selected), isFuture(selected)) : main(detailId)) +
       bookDayNote() + memoComposer(selected) + '<p class="book-notice" data-book-status role="status"></p></main>' + bookNav();
     loadDayPhotos();
   } else if (bookTab === "profile") { app.innerHTML = bookProfile() + bookNav(); bookCloudStatus(); }
@@ -311,7 +315,7 @@ function startBook() {
       if (document.visibilityState !== "visible") return;
       var version = bookRenderVersion;
       refreshCloud().then(function (ok) {
-        if (ok && version === bookRenderVersion && !planDraft && !app.querySelector("[data-memo-editor]") && !bookNoteDrafts.size &&
+        if (ok && version === bookRenderVersion && !planDraft && !app.querySelector("[data-memo-editor], .food-sheet[open]") && !bookNoteDrafts.size &&
           !photoBusy && !app.querySelector("input:focus,textarea:focus")) renderBook(true);
       });
     }

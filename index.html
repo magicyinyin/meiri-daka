@@ -718,16 +718,19 @@
 </style>
 <link rel="stylesheet" href="journal.css?v=20261207turn">
 <link rel="stylesheet" href="journal-shell.css?v=20261203collage">
+<link rel="stylesheet" href="nutrition.css?v=20261208">
 </head>
 <body>
 <div id="app"></div>
 <dialog id="photo-viewer" aria-label="照片贴纸"><img alt="放大的照片贴纸"><form method="dialog"><button type="submit">关闭</button></form></dialog>
 <noscript><p class="noscript">请打开浏览器的 JavaScript。这个页面要靠它打卡，并把记录留在这台设备上。</p></noscript>
 <script src="account/sync.js?v=20261203collage"></script>
-<script src="transfer.js?v=20261203paste"></script>
-<script src="journal.js?v=20261207turn"></script>
+<script src="transfer.js?v=20261208"></script>
+<script src="journal.js?v=20261208"></script>
 <script src="memos.js?v=20261203collage"></script>
-<script src="book-ui.js?v=20261203paste"></script>
+<script src="food-recognition.js?v=20261208"></script>
+<script src="nutrition.js?v=20261208"></script>
+<script src="book-ui.js?v=20261208"></script>
 <script>
   var STORAGE_KEY = "meal-habit-checkin-v1";
   var WEEK_SHORT = ["一", "二", "三", "四", "五", "六", "日"];
@@ -1015,11 +1018,11 @@
   }
 
   function dinnerSection(d, future) {
-    return '<p class="lead">晚餐只按这一份，不换套餐。调味清淡。午饭已经有杂粮饭，晚餐默认不加主食。沙拉可以，但要有大约 100 g 蛋白质，不能只有叶子。这餐不要整顿跳过。</p>' +
+    return '<p class="lead">原计划的参考搭配。可按当天饮食、活动和饥饿感调整。</p>' +
       portions([
         ["约 100 g", "虾、牛排或蒸鸡腿，熟重"],
         ["250–300 g", "蔬菜"],
-        ["不加", "主食，默认不加"]
+        ["按需", "米饭或薯类"]
       ]) + proteinChips("dinnerProtein", d.dinnerProtein, "about100", future);
   }
 
@@ -1206,7 +1209,7 @@
       var lunch = field === "lunchDone";
       var protein = PROTEINS.find(function (p) { return p.id === (lunch ? d.lunchProtein : d.dinnerProtein); });
       return lunch ? "杂粮饭、蔬菜，配" + (protein ? protein.name : "一份肉或虾") + "。" :
-        "蔬菜，配" + (protein ? protein.name : "一份肉或虾") + "，默认不加主食。";
+        "蔬菜，配" + (protein ? protein.name : "一份肉或虾") + "，主食按需搭配。";
     }
     if (field === "meal1Done" || field === "meal2Done") {
       return (field === "meal1Done" ? d.meal1Indulgent : d.meal2Indulgent) ?
@@ -2011,6 +2014,9 @@
         ensure(day)["label_" + field] = title;
         save();
       }
+      if (isMeal(field) && selected === day && bookTab === "today" && !app.querySelector("dialog[open]")) {
+        editIntake(day, "eat_" + field, {kind:mealNames[field]}, source);
+      }
       photoMessage.text = framed ? "已保留完整场景，做成相框贴纸。" : "照片贴纸已保存。";
     } catch (err) {
       if (epoch === photoEpoch) photoMessage.text = err.message || "贴纸保存失败，请重试。";
@@ -2277,6 +2283,7 @@
       clearPhotoSession();
     }
   });
+  startNutrition();
   startBook();
   setInterval(function () {
     var now = shanghaiNow();

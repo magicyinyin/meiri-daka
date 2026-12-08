@@ -217,3 +217,23 @@ test("dated notes can be created, imported without overwriting, and removed",asy
   const remaining=await read(call("u","/api/book","PATCH",changes(day,field,null)));
   assert.equal(remaining.days[day][labelKey],"当时的标题");
 });
+
+test("meal and home workout events sync independently and stay private", async () => {
+  const {call} = session();
+  const path = "/api/book";
+  const food = {time:615,kind:"饮料",name:"无糖拿铁",kcal:150};
+  const saved = {firstBite:615,lastBite:1000,energyGoal:1820,eat_abcdefgh:food,home_abcdefgh:0,home_ijklmnop:800};
+  const results = await Promise.all(Object.entries(saved).map(([key,value])=>call("a",path,"PATCH",changes(day,key,value))));
+  results.forEach(response=>assert.equal(response.status,200));
+  assert.deepEqual((await read(call("a",path))).days[day],saved);
+  assert.equal((await read(call("b",path))).days[day],undefined);
+  for(const [key,value] of [["firstBite",1440],["lastBite",-1],["home_abcdefgh",false],["energyGoal",-200],
+    ["eat_abcdefgh",{...food,time:1600}],["eat_abcdefgh",{...food,kcal:-1}],["eat_abcdefgh",{...food,age:28}]]) {
+    assert.equal((await call("a",path,"PATCH",changes(day,key,value))).status,400);
+  }
+  const photo="/api/photos/"+day+"/eat_abcdefgh";
+  assert.equal((await call("a",photo,"PUT",png)).status,200);
+  assert.equal((await call("b",photo)).status,404);
+  await call("a",path,"PATCH",changes(day,"home_abcdefgh",null));
+  assert.equal((await read(call("a",path))).days[day].home_ijklmnop,800);
+});
