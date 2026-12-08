@@ -397,13 +397,15 @@ button.journal-weather { min-height: 34px; padding: 2px; border: 0; border-botto
   -webkit-tap-highlight-color:transparent;
 }
 .journal-day [data-move-id] img { -webkit-user-drag:none; }
+.journal-day .journal-sticker { touch-action:none; cursor:grab; }
+.journal-day .journal-sticker > * { pointer-events:none; }
 .journal-day .journal-day-meta, .journal-checks li { width:fit-content; max-width:100%; }
 .journal-pocket .journal-checks { transform:none; }
 .journal-day [data-move-id].placed { z-index:3; }
 .journal-day [data-move-id].lifting {
   z-index:6; cursor:grabbing; filter:drop-shadow(0 5px 4px #60413340);
-  outline:2px dashed var(--accent); outline-offset:3px; border-radius:6px;
 }
+.journal-day .lifting:not(.journal-sticker) { outline:2px dashed var(--accent); outline-offset:3px; border-radius:6px; }
 .journal-day [data-move-id]:focus-visible {outline:2px dashed var(--accent);outline-offset:3px}
 .luobo-tabs { display:flex; padding:3px; background:#f7eee6; border-radius:14px; }
 .luobo-picker .luobo-tabs button {text-decoration:none; min-height:38px; padding:6px 12px; border-radius:11px; color:var(--muted)}

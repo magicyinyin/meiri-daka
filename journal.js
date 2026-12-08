@@ -497,7 +497,7 @@
 
     content.addEventListener("touchstart", function (event) {
       finish();
-      if (event.target.closest(".luobo-piece")) { touch = null; return; }
+      if (event.target.closest(".luobo-piece, .journal-sticker")) { touch = null; return; }
       var point = event.touches[0];
       touch = event.touches.length === 1 ? { x: point.clientX, y: point.clientY, started: event.timeStamp } : null;
     }, {passive:true});
@@ -588,7 +588,8 @@ function editLuoboSticker(day,paper) {
     '<button type="button" data-picker="replace" aria-pressed="false">换萝卜</button></div>'+
     (db.days[day]?.journalLayout?.length ? '<button type="button" data-reset-layout>恢复排版</button>' :
      paper.querySelectorAll(".journal-tile").length>=2 ? '<button type="button" data-rearrange>换个摆法</button>' : "")+'</div>';
-  const form=nutritionSheet("装扮手账",tools+'<p data-picker-hint>长按纸上的内容就能挪动，松手自动保存。</p>'+
+  const hint="萝卜和照片直接拖动，文字长按再拖，松手自动保存。";
+  const form=nutritionSheet("装扮手账",tools+'<p data-picker-hint>'+hint+'</p>'+
     '<button type="button" data-auto-pose hidden>恢复每日轮换</button>'+tiles);
   form.classList.add("luobo-picker");
   let replace=false;
@@ -597,7 +598,7 @@ function editLuoboSticker(day,paper) {
     for(const t of form.querySelectorAll("[data-picker]")) t.setAttribute("aria-pressed",String(t===b));
     for(const t of form.querySelectorAll("[data-pose]")) t.setAttribute("aria-pressed",String(replace && t.dataset.pose===pose));
     form.querySelector("[data-auto-pose]").hidden=!replace || !db.days[day]?.luoboSticker;
-    form.querySelector("[data-picker-hint]").textContent=replace?"选一只萝卜陪你过这一天。":"长按纸上的内容就能挪动，松手自动保存。";
+    form.querySelector("[data-picker-hint]").textContent=replace?"选一只萝卜陪你过这一天。":hint;
   };
   form.querySelector("[data-rearrange]")?.addEventListener("click",()=>sheetSave(form,day,d=>{
     d.journalArrangement=board.dataset.arrangement==="cascade"?"fan":"cascade";
@@ -693,6 +694,7 @@ function moveLuobo(day,id,piece) {
   }
   return true;
 }
+const stickerDragThreshold=5;
 function bindLuoboPiece(button,piece,commit,edit) {
   let drag=null, moved=false, frame=0;
   const layer=button.parentElement;
@@ -730,7 +732,7 @@ function bindLuoboPiece(button,piece,commit,edit) {
   };
   button.onpointermove=e=>{
     if(!drag || drag.id!==e.pointerId) return;
-    if(!moved && Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<5) return;
+    if(!moved && Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<stickerDragThreshold) return;
     moved=true;
     drag.x=e.clientX; drag.y=e.clientY;
     button.classList.add("is-moving");
@@ -870,29 +872,37 @@ function bindJournalLayout(paper,layer,initial,commit,activate) {
     draw(drag.el,drag.b,position(drag));
     if(dy) frame=requestAnimationFrame(track);
   }
+  function lift(d) {
+    if(d!==drag) return false;
+    if(!paper.isConnected || !activate()) {stop(false);return false;}
+    const box=d.el.getBoundingClientRect(),area=layer.getBoundingClientRect();
+    d.active=true;
+    d.originX=box.left-area.left;d.originY=box.top-area.top;
+    d.grabX=d.x-box.left;d.grabY=d.y-box.top;
+    d.b=bounds(d.el);
+    draw(d.el,d.b,position(d));
+    d.el.classList.add("lifting");
+    suppress=true;
+    return true;
+  }
   function start(e,p,id) {
+    if(drag) return;
     suppress=false;
     const el=e.target.closest("[data-move-id]");
-    if(!el || drag || paper.inert) return;
-    const d=drag={el,id,x:p.clientX,y:p.clientY};
-    d.timer=setTimeout(()=>{
-      if(d!==drag || !paper.isConnected || !activate()) { stop(false);return; }
-      const box=el.getBoundingClientRect(),area=layer.getBoundingClientRect();
-      d.active=true;
-      d.originX=box.left-area.left;d.originY=box.top-area.top;
-      d.grabX=d.x-box.left;d.grabY=d.y-box.top;
-      d.b=bounds(el);
-      draw(el,d.b,position(d));
-      el.classList.add("lifting");
-      suppress=true;
-    },350);
+    if(!el || paper.inert) return;
+    const d=drag={el,id,x:p.clientX,y:p.clientY,sticker:el.matches(".journal-sticker")};
+    if(!d.sticker) d.timer=setTimeout(()=>lift(d),350);
   }
   function move(e,p) {
     if(!drag) return;
     if(!drag.active) {
-      // A normal swipe should scroll or turn the page without waiting.
-      if(Math.hypot(p.clientX-drag.x,p.clientY-drag.y)>8) stop(false);
-      return;
+      const distance=Math.hypot(p.clientX-drag.x,p.clientY-drag.y);
+      if(!drag.sticker) {
+        // Text still lets a quick swipe scroll or turn the page.
+        if(distance>8) stop(false);
+        return;
+      }
+      if(distance<stickerDragThreshold || !lift(drag)) return;
     }
     if(e.cancelable) e.preventDefault();
     e.stopPropagation();
@@ -911,14 +921,15 @@ function bindJournalLayout(paper,layer,initial,commit,activate) {
     d.el.classList.remove("lifting");
     if(save && d.moved && paper.isConnected) {
       if(p) {d.x=p.clientX;d.y=p.clientY;}
-      storePosition(settlePosition(d));
+      storePosition(d.sticker ? position(d) : settlePosition(d));
     }
     restore();
   }
-  // On iOS the first touchmove must stay cancelable after a long press.
-  // Setting touch-action:none on the whole page would block ordinary scrolling.
+  // Stickers capture the pointer just like added Luobo pieces. Keep cancelable
+  // touch events for long-press text on iOS and for touch-only browsers.
   paper.addEventListener("touchstart",e=>{
     if(e.touches.length!==1) {stop(false);return;}
+    if(window.PointerEvent && e.target.closest(".journal-sticker")) return;
     start(e,e.touches[0],"touch");
   },{passive:true});
   paper.addEventListener("touchmove",e=>{
@@ -928,7 +939,8 @@ function bindJournalLayout(paper,layer,initial,commit,activate) {
   paper.addEventListener("touchend",e=>{if(drag?.id==="touch") stop(true,e,e.changedTouches[0]);},{passive:false});
   paper.addEventListener("touchcancel",()=>stop(false));
   paper.addEventListener("pointerdown",e=>{
-    if(e.pointerType==="touch" || !e.isPrimary || e.button!==0) return;
+    if(!e.isPrimary || e.button!==0) return;
+    if(e.pointerType==="touch" && !e.target.closest(".journal-sticker")) return;
     start(e,e,e.pointerId);
     if(drag?.id===e.pointerId) e.target.setPointerCapture(e.pointerId);
   });
@@ -943,6 +955,7 @@ function bindJournalLayout(paper,layer,initial,commit,activate) {
   const observer=new ResizeObserver(restore);
   observer.observe(paper);
   for(const el of pieces) {
+    if(el.matches(".journal-character, .journal-tile")) el.classList.add("journal-sticker");
     observer.observe(el);
     for(const img of el.querySelectorAll("img")) img.draggable=false;
     if(!el.matches("button") && !el.querySelector("a,button")) el.tabIndex=0;
