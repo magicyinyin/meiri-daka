@@ -6,7 +6,7 @@ const ctx=vm.createContext({db:{days:{}}});
 for(const file of ["food-guide.js","nutrition.js","diet-plan.js"]) vm.runInContext(readFileSync(new URL(file,import.meta.url),"utf8"),ctx);
 const guide=vm.runInContext("foodGuide",ctx);
 const total=text=>guide.sum(guide.parse(text).items);
-test("journal keeps food and time without calorie totals, values or missing hints in any mode",()=>{
+test("the diary receives only activity presence, while meals and drinks remain in the tracker",()=>{
   const day="2026-12-07";
   for(const mode of ["window","energy","regular"]) {
     ctx.db={days:{[day]:{
@@ -14,10 +14,10 @@ test("journal keeps food and time without calorie totals, values or missing hint
       eat_breakfastDone:{time:480,kind:"早餐",name:"牛奶",kcal:153,ml:250},
       eat_lunchDone:{time:730,kind:"午餐",name:"青菜面",kcal:null}
     }}};
-    const summary=ctx.nutritionSummary(day);
-    assert.match(summary,/08:00　牛奶\n12:10　青菜面/);
-    assert.match(summary,/饮用量 250 mL/);
-    assert.doesNotMatch(summary,/153|热量|大卡|千卡|待补|kcal/i);
+    assert.equal(ctx.hasJournalActivity(day),true);
+    assert.equal(ctx.intakes(day)[0].name,"牛奶");
+    assert.equal(ctx.intakes(day)[1].time,730);
+    assert.equal(ctx.fluidState(day).total,250);
     assert.equal(ctx.energyTotal(ctx.intakes(day)),153);
   }
 });

@@ -319,3 +319,20 @@ test("a diary mascot is independent of meal photos and cannot contain an arbitra
   assert.equal((await pick(null)).status,200);
   assert.ok(!(await read(call("a","/api/book"))).days[day]?.luoboSticker);
 });
+
+test("independent diary stickers sync only to their owner and validate every property",async()=>{
+  const {call}=session();
+  const field="luobo_12345678", second="luobo_22222222";
+  const item={pose:"sleep",size:26,angle:8,x:130,y:799};
+  const patch=(key,value,date=day)=>call("a","/api/book","PATCH",changes(date,key,value));
+  assert.equal((await patch(field,item)).status,200);
+  assert.equal((await patch(second,item)).status,200);
+  for (const bad of [{pose:"bad"},{size:39},{angle:-35},{x:1001},{y:-1},{x:3.2},{src:"https://example.org"}])
+    assert.equal((await patch(field,{...item,...bad})).status,400);
+  assert.equal((await patch("luobo_x",item)).status,400);
+  assert.equal((await patch(field,item,"2099-12-31")).status,400);
+  assert.equal((await patch(second,{...item,x:0,y:1000,angle:30})).status,200);
+  assert.equal((await patch(field,null)).status,200);
+  assert.deepEqual((await read(call("a","/api/book"))).days[day],{[second]:{...item,x:0,y:1000,angle:30}});
+  assert.deepEqual((await read(call("b","/api/book"))).days,{});
+});

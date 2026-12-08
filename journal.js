@@ -38,7 +38,8 @@
       if (Array.isArray(activities[day]) && activities[day].some(function (item) { return typeof item === "string" && item.trim(); })) itemsForDay(day);
     });
     Object.keys(handlers.weather || {}).forEach(itemsForDay);
-    Object.keys(handlers.summaries || {}).forEach(itemsForDay);
+    var recordDays = new Set(handlers.recordDays || []);
+    recordDays.forEach(itemsForDay);
     (handlers.stickerDays || []).forEach(itemsForDay);
     if (handlers.today) itemsForDay(handlers.today);
     var records = entries.slice();
@@ -97,6 +98,13 @@
     arrange.type = "button";
     arrange.hidden = true;
     if (handlers.onArrange) (handlers.arrangeBar || head).append(arrange);
+    var addSticker = element("button", "journal-add-sticker", "＋贴纸");
+    addSticker.type = "button";
+    addSticker.setAttribute("aria-label", "添加萝卜贴纸");
+    if (handlers.onAddSticker) (handlers.arrangeBar || head).append(addSticker);
+    addSticker.onclick = function () {
+      if (!fold && current && !addSticker.disabled) handlers.onAddSticker(dates[index],current.node);
+    };
     var content = element("div", "journal-content");
     page.append(content);
     var count = element("button", "journal-page-count");
@@ -323,9 +331,8 @@
       if (note) block.append(note);
       if (memoGroup.childElementCount) block.append(memoGroup);
       if (checks.childElementCount) block.append(checks);
-      var summary = (handlers.summaries || {})[day];
-      if (summary) block.append(element("p", "journal-nutrition", summary));
-      if (!noteText && !items.length && !checks.childElementCount && !summary) {
+      var stickers = handlers.stickersForDay?.(day) || [];
+      if (!noteText && !items.length && !checks.childElementCount && !stickers.length && !recordDays.has(day)) {
         block.classList.add("journal-unwritten");
         var blank = element("div", "journal-blank");
         blank.append(element("p", "", validLuobo(pinned) ? "萝卜来这页坐了坐。" : "今天的纸页还是空的。"));
@@ -351,6 +358,24 @@
         } else block.append(pocket);
         pocket.append(character);
       }
+      var layer = element("div", "luobo-layer");
+      block.append(layer);
+      stickers.forEach(function ([id, sticker]) {
+        var button = element("button", "luobo-piece");
+        button.type = "button";
+        button.dataset.piece = id;
+        button.setAttribute("aria-label", "调整萝卜贴纸 · "+luoboPoses[sticker.pose]);
+        var image = element("img");
+        image.src = luoboSrc(sticker.pose);
+        image.alt = "";
+        image.draggable = false;
+        button.append(image);
+        layer.append(button);
+        button.disabled = !handlers.onMoveSticker || !handlers.onEditSticker || day > handlers.today;
+        bindLuoboPiece(button, sticker,
+          value => !fold && handlers.onMoveSticker(day,id,value),
+          value => { if (!fold) handlers.onEditSticker(day,id,value); });
+      });
       return { node: block, rearrange: rearrange };
     }
 
@@ -371,6 +396,7 @@
       count.setAttribute("aria-label", "第 " + (dates.length - index) + " 页，共 " + dates.length + " 页，" +
         (index === dates.length - 1 ? "往回翻一页" : "翻到更早的记录"));
       corner.hidden = index === 0;
+      addSticker.disabled = dates[index] > handlers.today;
       arrange.hidden = !leaf.rearrange;
       arrange.onclick = leaf.rearrange;
     }
@@ -477,6 +503,7 @@
 
     content.addEventListener("touchstart", function (event) {
       finish();
+      if (event.target.closest(".luobo-piece")) { touch = null; return; }
       var point = event.touches[0];
       touch = event.touches.length === 1 ? { x: point.clientX, y: point.clientY, started: event.timeStamp } : null;
     }, {passive:true});
@@ -535,6 +562,7 @@
       if (current) discard(current);
       select.remove();
       arrange.remove();
+      addSticker.remove();
       page.remove();
     };
   }
@@ -554,22 +582,191 @@ function luoboForDay(day) {
   const everyday=["tilt","drink","lounge","bowl","keys","sleep","peek","chin","walk","hide","duvet","meal","move","prep","yay"];
   return everyday[(n%everyday.length+everyday.length)%everyday.length];
 }
-function editLuoboSticker(day,pose) {
+function editLuoboSticker(day,pose,paper) {
   if(isFuture(day) || cloudMode && cloudState!=="ready") return;
   const all=Object.keys(luoboPoses);
   const groups=[["萝卜的日常",all.slice(0,12)],["打卡搭子",all.slice(12,16)],["彩铅原版",all.slice(16)]];
   const tiles=groups.map(([name,ids])=>`<section><h3>${name}</h3><div class="luobo-grid">${ids.map(id=>
     `<button type="button" data-pose="${id}" aria-pressed="${pose===id}"><img alt="" src="${luoboSrc(id)}"><span>${luoboPoses[id]}</span></button>`
   ).join("")}</div></section>`).join("");
-  const form=nutritionSheet("萝卜贴纸册",`<div class="luobo-toolbar"><span>${formatMD(day)} · 点一张贴到这页</span>
-    <button type="button" data-auto-pose>恢复每日轮换</button></div>${tiles}`);
+  const tools=paper ? "贴好后拖动摆放，轻点可调整大小、旋转或移除" :
+    '<span>'+formatMD(day)+' · 更换每日萝卜</span><button type="button" data-auto-pose>恢复每日轮换</button>';
+  const form=nutritionSheet(paper?"贴一只萝卜":"萝卜贴纸册",'<div class="luobo-toolbar">'+tools+'</div>'+tiles);
   form.classList.add("luobo-picker");
+  // Overlapping pieces can also be selected independently from the album.
+  const pasted=paper && placedLuobos(db.days[day]);
+  if (pasted?.length) {
+    const list=document.createElement("details");
+    list.className="luobo-pasted";
+    list.innerHTML='<summary>本页已贴 '+pasted.length+' 张</summary><div class="luobo-grid"></div>';
+    pasted.forEach(([id,piece],index)=>{
+      const btn=document.createElement("button");
+      btn.type="button";
+      btn.innerHTML='<img alt="" src="'+luoboSrc(piece.pose)+'"><span>'+(index+1)+' · '+luoboPoses[piece.pose]+'</span>';
+      btn.onclick=()=>{
+        form.closest("dialog").close();
+        adjustLuobo(day,id,piece);
+      };
+      list.lastElementChild.append(btn);
+    });
+    form.querySelector(".luobo-toolbar").after(list);
+  }
   form.onsubmit=e=>e.preventDefault();
   form.addEventListener("click",event=>{
     const choice=event.target.closest("[data-pose], [data-auto-pose]");
     if(!choice) return;
     const id=choice.dataset.pose;
     if(id && !validLuobo(id)) return;
-    sheetSave(form,day,d=>{if(id) d.luoboSticker=id; else delete d.luoboSticker;});
+    if (paper) {
+      if (!id || !paper.isConnected) return;
+      const field="luobo_"+crypto.randomUUID();
+      const piece=newLuoboPiece(paper,id);
+      sheetSave(form,day,d=>{d[field]=piece;});
+    } else sheetSave(form,day,d=>{if(id) d.luoboSticker=id; else delete d.luoboSticker;});
   });
+}
+
+// Each cutout has its own sync key. Coordinates are thousandths of the travel
+// available to this sticker, so it stays on paper across screen sizes.
+const luoboField=/^luobo_[A-Za-z0-9_-]{8,64}$/;
+function validLuoboPiece(value) {
+  const within=(n,min,max)=>Number.isInteger(n) && n>=min && n<=max;
+  return !!value && typeof value==="object" && !Array.isArray(value) &&
+    Object.keys(value).length===5 && validLuobo(value.pose) &&
+    within(value.x,0,1000) && within(value.y,0,1000) &&
+    within(value.size,16,38) && within(value.angle,-30,30);
+}
+function placedLuobos(record) {
+  return Object.entries(record||{}).filter(([id,piece])=>luoboField.test(id) && validLuoboPiece(piece));
+}
+function luoboCoordinate(value) { return Math.round(Math.max(0,Math.min(1000,value))); }
+
+function newLuoboPiece(paper,pose) {
+  const area=paper.querySelector(".luobo-layer").getBoundingClientRect();
+  const taken=Array.from(paper.querySelectorAll(
+    ".luobo-piece,.journal-character,.journal-dateline,.journal-weather,.journal-weekday,.journal-tile,.journal-note,.journal-checks,.journal-memo"
+  ),node=>({rect:node.getBoundingClientRect(), priority:node.matches(".journal-weather,.journal-dateline,.journal-weekday")?100:1}));
+  const size=paper.querySelectorAll(".journal-tile").length>=2?22:26;
+  const side=area.width*size/100;
+  const count=paper.querySelectorAll(".luobo-piece").length;
+  // Prefer a visible gap between the user's photos and handwriting.
+  let best=Infinity, spot;
+  const heights=count%2 ? [95,360,590,925,780,210] : [780,560,215,90,385,940];
+  const columns=count%2 ? [945,655,65,450,260,1000] : [75,895,485,270,680,1000];
+  for(const y of heights) for(const x of columns) {
+    const left=area.left+(area.width-side)*x/1000, top=area.top+(area.height-side)*y/1000;
+    let cost=top+side>innerHeight-76 || top<0 ? side*side : 0;
+    for(const {rect:r,priority} of taken) {
+      const w=Math.max(0,Math.min(r.right+6,left+side)-Math.max(r.left-6,left));
+      const h=Math.max(0,Math.min(r.bottom+6,top+side)-Math.max(r.top-6,top));
+      cost+=w*h*priority;
+    }
+    if(cost<best) { best=cost; spot={x,y}; }
+  }
+  const angle=[-9,8,-4,12][count%4];
+  return {pose,...spot,size,angle};
+}
+
+function moveLuobo(day,id,piece) {
+  const record=db.days[day];
+  if(isFuture(day) || cloudMode && cloudState!=="ready" || !luoboField.test(id) ||
+     !validLuoboPiece(record?.[id]) || !validLuoboPiece(piece)) return false;
+  const previous=record[id];
+  record[id]=piece;
+  save();
+  if(!cloudMode && saveError) {
+    record[id]=previous;
+    alert("没能保存贴纸位置，请检查设备存储空间。");
+    return false;
+  }
+  return true;
+}
+function bindLuoboPiece(button,piece,commit,edit) {
+  let drag=null, moved=false, frame=0;
+  const layer=button.parentElement;
+  function draw(value) {
+    const x=value.x/10+"%",y=value.y/10+"%";
+    button.style.left=x;
+    button.style.top=y;
+    button.style.width=value.size+"%";
+    button.style.transform="translate(-"+x+",-"+y+")";
+    button.firstChild.style.transform="rotate("+value.angle+"deg)";
+  }
+  function point() {
+    const area=layer.getBoundingClientRect();
+    return {...piece,
+      x:luoboCoordinate(1000*(drag.x-drag.dx-area.left)/Math.max(1,area.width-button.offsetWidth)),
+      y:luoboCoordinate(1000*(drag.y-drag.dy-area.top)/Math.max(1,area.height-button.offsetHeight))};
+  }
+  function track() {
+    frame=0;
+    if(!drag || !button.isConnected) return;
+    const bounds=layer.getBoundingClientRect();
+    const bottom=innerHeight-85;
+    const dy=drag.y>bottom-36 && bounds.bottom>bottom ? 6 : drag.y<56 && bounds.top<0 ? -6 : 0;
+    if(dy) window.scrollBy(0,dy);
+    draw(point());
+    if(dy) frame=requestAnimationFrame(track);
+  }
+  draw(piece);
+  button.onpointerdown=e=>{
+    if(!e.isPrimary || e.button!==0 || drag) return;
+    const r=button.getBoundingClientRect();
+    moved=false;
+    drag={id:e.pointerId,x:e.clientX,y:e.clientY,dx:e.clientX-r.left,dy:e.clientY-r.top};
+    button.setPointerCapture(e.pointerId);
+  };
+  button.onpointermove=e=>{
+    if(!drag || drag.id!==e.pointerId) return;
+    if(!moved && Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<5) return;
+    moved=true;
+    drag.x=e.clientX; drag.y=e.clientY;
+    button.classList.add("is-moving");
+    if(!frame) frame=requestAnimationFrame(track);
+  };
+  function stop(e) {
+    if(!drag || drag.id!==e.pointerId) return;
+    cancelAnimationFrame(frame); frame=0;
+    button.classList.remove("is-moving");
+    if(moved && e.type==="pointerup" && button.isConnected) {
+      const next=point();
+      if(commit(next)) piece=next;
+    }
+    drag=null;
+    draw(piece);
+  }
+  button.onpointerup=button.onpointercancel=button.onlostpointercapture=stop;
+  button.onclick=e=>{
+    if(!moved || e.detail===0) edit(piece);
+    moved=false;
+  };
+  button.onkeydown=e=>{
+    const step={ArrowLeft:[-35,0],ArrowRight:[35,0],ArrowUp:[0,-35],ArrowDown:[0,35]}[e.key];
+    if(!step || drag) return;
+    e.preventDefault();
+    const next={...piece,x:luoboCoordinate(piece.x+step[0]),y:luoboCoordinate(piece.y+step[1])};
+    if(commit(next)) {piece=next;draw(next);}
+  };
+}
+function adjustLuobo(day,id,piece) {
+  if(!luoboField.test(id) || !validLuoboPiece(piece) || isFuture(day) || cloudMode && cloudState!=="ready") return;
+  const form=nutritionSheet(luoboPoses[piece.pose],`
+    <div class="luobo-sample"><img alt="" src="${luoboSrc(piece.pose)}"></div>
+    <label>大小<input type="range" name="size" min="16" max="38" value="${piece.size}"></label>
+    <label>旋转<input type="range" name="angle" min="-30" max="30" value="${piece.angle}"></label>
+    <div class="luobo-actions"><button type="button" data-remove-piece>移除这张</button>
+    <button class="food-confirm" type="submit">贴好了</button></div>`);
+  form.classList.add("luobo-adjust");
+  const preview=form.querySelector("img"), {size,angle}=form.elements;
+  form.oninput=()=>{
+    preview.style.width=size.value+"%";
+    preview.style.transform="rotate("+angle.value+"deg)";
+  };
+  form.oninput();
+  form.onsubmit=e=>{
+    e.preventDefault();
+    const next={...piece,size:Number(size.value),angle:Number(angle.value)};
+    if(validLuoboPiece(next)) sheetSave(form,day,d=>{d[id]=next;});
+  };
+  form.querySelector("[data-remove-piece]").onclick=()=>sheetSave(form,day,d=>{delete d[id];});
 }

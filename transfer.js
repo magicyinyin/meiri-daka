@@ -103,6 +103,8 @@
             (value.kcal === null || Number.isInteger(value.kcal) && value.kcal >= 0 && value.kcal <= 20000) &&
             (!Object.hasOwn(value,"ml") || Number.isInteger(value.ml) && value.ml>=0 && value.ml<=10000) &&
             Object.keys(value).every(k=>["time","kind","name","kcal","ml"].includes(k)));
+        } else if (luoboField.test(field)) {
+          backupCheck(validLuoboPiece(value) && !isFuture(day));
         } else if (field === "luoboSticker") {
           backupCheck(validLuobo(value) && !isFuture(day));
         } else if (field === "journalArrangement") {

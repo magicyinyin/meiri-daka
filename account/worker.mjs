@@ -80,6 +80,12 @@ function validFieldChange(change) {
       ["早餐","午餐","晚餐","加餐","饮料","第一餐","第二餐"].includes(value.kind) && shortText(value.name,100) &&
       (value.kcal === null || Number.isInteger(value.kcal) && value.kcal >= 0 && value.kcal <= 20000);
   }
+  if (/^luobo_[A-Za-z0-9_-]{8,64}$/.test(field)) {
+    const within = (n,min,max)=>Number.isInteger(n) && n>=min && n<=max;
+    return value===null || change.day <= new Date(Date.now()+8*3600000).toISOString().slice(0,10) &&
+      allowedKeys(value,["pose","x","y","size","angle"]) && luoboIds.has(value.pose) &&
+      within(value.x,0,1000) && within(value.y,0,1000) && within(value.size,16,38) && within(value.angle,-30,30);
+  }
   if (field === "luoboSticker") return value === null || luoboIds.has(value) &&
     change.day <= new Date(Date.now()+8*3600000).toISOString().slice(0,10);
   if (field === "journalArrangement") return value === null || value === "cascade" || value === "fan";

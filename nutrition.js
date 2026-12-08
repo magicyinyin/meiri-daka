@@ -148,19 +148,11 @@ function nutritionPanel(day) {
     (dinner?"":'<button data-food="dinner">晚饭建议 · '+idea.label+'</button>')+'</div></div>'+
     (plan?"":homePanel(day))+'</section>';
 }
-function nutritionSummary(day) {
-  const rows = intakes(day), data = db.days[day] || {};
-  const times = rows.filter(r=>r.kcal!==0).map(r=>r.time);
-  if (Number.isInteger(data.firstBite)) times.push(data.firstBite);
-  const pieces = [], mode=dietMode(day);
-  if (mode==="window" && times.length) pieces.push("第一口 "+clockText(Math.min(...times)));
-  if (mode==="window" && Number.isInteger(data.lastBite) && data.lastBite >= Math.max(...times)) pieces.push("最后一口 "+clockText(data.lastBite));
-  const fluid=fluidState(day);
-  if(fluid.total) pieces.push("饮用量 "+fluid.total+" mL");
-  const workouts = Object.keys(data).filter(k=>homePattern.test(k)).length;
-  if (workouts) pieces.push("居家运动 "+workouts+" 次");
-  const details = rows.map(r=>clockText(r.time)+"　"+r.name);
-  return [pieces.join(" · "),...details].filter(Boolean).join("\n");
+// Keep previous dates reachable without printing a meal log on the paper.
+function hasJournalActivity(day) {
+  const data = db.days[day] || {};
+  return Object.keys(data).some(key=>intakePattern.test(key) || waterPattern.test(key) || homePattern.test(key)) ||
+    (dietMode(day)==="window" && (Number.isInteger(data.firstBite) || Number.isInteger(data.lastBite)));
 }
 
 function nutritionSheet(title,body) {

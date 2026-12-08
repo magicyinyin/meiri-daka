@@ -100,7 +100,7 @@ function bookCloudStatus() {
 }
 
 async function bookDrawDays(container, stamp) {
-  var notes = {}, memos = {}, weather = {}, summaries = {};
+  var notes = {}, memos = {}, weather = {}, recordDays = [];
   var photos = [], imageReadFailed = false;
   try {
     photos = cloudMode ? await cloudJournalEntries() : await listGuestStickerEntries();
@@ -116,8 +116,7 @@ async function bookDrawDays(container, stamp) {
   });
   Object.entries(db.days).forEach(function (pair) {
     var day = pair[0], record = pair[1];
-    var summary = nutritionSummary(day);
-    if (summary) summaries[day] = summary;
+    if (hasJournalActivity(day)) recordDays.push(day);
     if (record.weatherStamp) weather[day] = record.weatherStamp;
     notes[day] = record.journalNote || "";
     memos[day] = memoDayEntries(day, record);
@@ -139,12 +138,16 @@ async function bookDrawDays(container, stamp) {
     });
   });
   var dispose = await renderJournal(container, Array.from(bySlot.values()), {
-    today:todayKey(), initialDay:journalReadingDay, notes:notes, memos:memos, weather:weather, summaries:summaries,
+    today:todayKey(), initialDay:journalReadingDay, notes:notes, memos:memos, weather:weather, recordDays:recordDays,
     dateBar:app.querySelector("[data-diary-dates]"),
     arrangeBar:app.querySelector(".book-switch"),
-    stickerDays:Object.keys(db.days).filter(day=>validLuobo(db.days[day].luoboSticker) && !isFuture(day)),
+    stickerDays:Object.keys(db.days).filter(day=>!isFuture(day) && (validLuobo(db.days[day].luoboSticker) || placedLuobos(db.days[day]).length)),
     stickerForDay:function (day) { return db.days[day]?.luoboSticker; },
     onSticker:editLuoboSticker,
+    stickersForDay:day=>placedLuobos(db.days[day]),
+    onAddSticker:(day,paper)=>editLuoboSticker(day,null,paper),
+    onMoveSticker:moveLuobo,
+    onEditSticker:adjustLuobo,
     arrangementForDay:function (day) { return (db.days[day] || {}).journalArrangement; },
     onArrange:function (day, style) {
       if (isFuture(day) || cloudMode && cloudState !== "ready") return false;

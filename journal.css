@@ -368,8 +368,40 @@ button.journal-character {
 .luobo-toolbar {display:flex;align-items:center;justify-content:space-between;gap:4px;font-size:.88rem;color:#755165}
 .luobo-picker .luobo-toolbar button {font-size:.875rem;color:var(--accent-ink);text-decoration:underline;text-underline-offset:3px}
 .luobo-grid {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
-.luobo-grid button[data-pose] {display:flex;position:relative;flex-direction:column;align-items:center;justify-content:space-between;gap:4px;padding:6px 3px;border-radius:15px;line-height:1.35;font:400 .92rem/1.4 var(--diary-hand)}
+.luobo-grid button {display:flex;position:relative;flex-direction:column;align-items:center;justify-content:space-between;gap:4px;padding:6px 3px;border-radius:15px;line-height:1.35;font:400 .92rem/1.4 var(--diary-hand)}
 .luobo-grid img {width:100%;aspect-ratio:1;object-fit:contain;display:block}
 .luobo-grid button[aria-pressed=true] {background:#fce3e1;box-shadow:inset 0 0 0 1.5px #bc6176;color:#853950}
 .luobo-grid button[aria-pressed=true]::before {content:"✓";position:absolute;top:0;right:0;border-radius:50%;color:white;background:#a64062;width:20px;height:20px;line-height:20px}
 @media(max-width:370px){.luobo-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.luobo-toolbar{flex-wrap:wrap}}
+
+/* The paper still owns taps and page turns between individual cutouts. */
+.scrapbook .book-switch button.journal-add-sticker {
+  align-self:center; margin-left:auto; background:none; border:0; color:var(--accent-ink);
+  padding:4px 2px; white-space:nowrap; transform:none; cursor:pointer;
+}
+.scrapbook .book-switch .journal-arrange:not([hidden]) + .journal-add-sticker {margin-left:6px}
+.scrapbook .book-switch:has(.journal-arrange:not([hidden])) button[data-mode] {padding-inline:clamp(6px,2.4vw,13px)}
+@media(max-width:370px) {
+  .scrapbook .book-switch:has(.journal-arrange:not([hidden])) {gap:2px}
+  .scrapbook .book-switch:has(.journal-arrange:not([hidden])) button {font-size:.9rem;padding-inline:4px}
+}
+.luobo-layer {position:absolute;inset:9px 12px 18px 15px;pointer-events:none;z-index:3}
+.luobo-piece {
+  position:absolute; display:block; aspect-ratio:1; min-width:44px; padding:0; margin:0; border:0;
+  background:transparent; touch-action:none; pointer-events:auto; cursor:grab; user-select:none;
+  -webkit-user-select:none; -webkit-touch-callout:none; -webkit-tap-highlight-color:transparent;
+}
+.luobo-piece img {display:block;width:100%;height:100%;object-fit:contain;pointer-events:none;filter:drop-shadow(0 2px 1px #65452e26)}
+.luobo-piece.is-moving {cursor:grabbing;z-index:1}
+.luobo-piece.is-moving img {filter:drop-shadow(0 4px 3px #65452e55)}
+.luobo-piece:focus-visible {outline:2px dashed var(--accent);border-radius:16px}
+.journal-content:has(.journal-preview) .luobo-piece {pointer-events:none}
+.luobo-sample {height:154px;display:grid;place-items:center;background:radial-gradient(#dcc6ae77 .8px,transparent 1px) 0 0/11px 11px #fffaf1;border-radius:16px}
+.luobo-sample img {display:block;max-height:140px;object-fit:contain}
+.food-sheet .luobo-adjust label {display:flex;align-items:center;gap:16px}
+.food-sheet .luobo-adjust input[type=range] {appearance:auto;min-width:0;flex:1;min-height:44px;border:0;background:none;padding:0;margin:0;accent-color:var(--accent)}
+.luobo-actions {display:grid;grid-template-columns:1fr 1.5fr;gap:16px;margin-top:12px}
+.luobo-actions [data-remove-piece] {color:var(--accent-ink)}
+.luobo-actions .food-confirm {border-radius:14px}
+
+.luobo-pasted summary {padding:10px 0;color:var(--accent-ink);cursor:pointer}

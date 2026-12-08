@@ -16,7 +16,7 @@ test("body weight uses measured days only and is separate from check-ins and dia
   assert.equal(ctx.meanWeight(rows,"2026-12-07","2026-12-07"),null);
   assert.equal(ctx.weightGoal("2026-12-06"),540);
   assert.equal(ctx.weightGoal("2026-12-07"),0);
-  assert.equal(ctx.nutritionSummary("2026-12-02"),"");
+  assert.equal(ctx.hasJournalActivity("2026-12-02"),false);
   assert.equal(ctx.intakes("2026-12-02").length,0);
 });
 test("weekly review separates quick meals, drinks, post-meal activity and exercise across year boundary",()=>{
@@ -67,4 +67,15 @@ test("the three main tabs keep weekly trends and weight inside My",()=>{
   }
   ui.handleBookAction({dataset:{act:"tab",tab:"journal"}});
   checkNav("journal");
+});
+
+test("free stickers have distinct keys, bounded geometry and known images",()=>{
+  const item={pose:"sleep",size:26,angle:8,x:85,y:780};
+  assert.equal(ctx.validLuoboPiece(item),true);
+  for(const bad of [{pose:"__proto__"},{pose:"https://example.com"},{size:99},{angle:31},{x:1001},{y:-1},{x:NaN},{x:3.5},{url:"url"}])
+    assert.equal(ctx.validLuoboPiece({...item,...bad}),false);
+  assert.equal(ctx.placedLuobos({luobo_12345678:item,luobo_22222222:item,luoboSticker:"sleep",luobo_short:item}).length,2);
+  assert.equal(ctx.luoboCoordinate(-10),0);
+  assert.equal(ctx.luoboCoordinate(1001),1000);
+  assert.equal(ctx.luoboCoordinate(123.6),124);
 });

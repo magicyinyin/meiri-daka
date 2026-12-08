@@ -57,10 +57,8 @@ body:has(.food-sheet[open]) { overflow:hidden; }
 .food-preview { width:100%; height:135px; object-fit:contain; border-radius:14px; }
 .food-sheet [data-error] { color:#a0324b; }
 .dinner-note { background:#f6efd8; padding:10px 16px; border-radius:6px 16px 9px 4px; }
-.journal-nutrition { color:var(--accent); font:400 1rem/1.65 var(--diary-hand); border-top:1px dashed var(--line); padding-top:10px; }
 .food-sheet [data-choices] { display:flex; gap:8px; flex-wrap:wrap; }
 .food-sheet [data-choices] button { background:var(--accent-soft); color:var(--accent-ink); border-radius:12px; padding:6px 12px; }
-.journal-nutrition { white-space:pre-wrap; }
 .home-marks::after { content:"›"; align-self:center; font-size:1.2rem; }
 
 /* Personal setup, separate from the six daily stops. */
