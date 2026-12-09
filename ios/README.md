@@ -10,4 +10,6 @@
 2. 选择 Any iOS Device (arm64)，执行 Product → Archive。在 Organizer 选中归档，使用 Distribute App → App Store Connect 上传。
 3. 在 App Store Connect 的 TestFlight 页面等待处理完成，按实际情况完成出口合规问题，给内部测试组添加构建。测试者在 iPhone 的 TestFlight 中接受邀请后即可安装。
 
+已登录开发者团队并创建对应 App 记录时，也可以从仓库根目录运行 `ios/upload-testflight.sh TEAM_ID BUILD_NUMBER`，一次完成签名归档和上传。两个参数分别填写自己的十位团队标识和本次递增的构建号。已注册其他 Bundle ID 时可设置 `APP_BUNDLE_ID`。归档会保存在 `ios/build/`。
+
 仓库提供了 `ios/ci/ios-build.yml` 作为 GitHub Actions 模板。拥有工作流写权限的维护者可将它放到本分支的 `.github/workflows/ios-build.yml`。生效后，推送该分支会构建未签名的 Release 设备归档并运行模拟器测试。TestFlight 安装需要 Apple 团队签名和成功上传。

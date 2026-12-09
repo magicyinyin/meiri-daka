@@ -4,7 +4,8 @@ async function until(check) {
         if (check()) return;
         await new Promise(resolve => setTimeout(resolve, 100));
     }
-    throw new Error("Timed out awaiting " + check.toString());
+    const message = document.querySelector("dialog[open] [data-error]")?.textContent;
+    throw new Error("Timed out awaiting " + check.toString() + " " + (message || ""));
 }
 document.querySelector("[data-skip]").click();
 document.querySelector("[data-next]").click();
