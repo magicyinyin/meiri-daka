@@ -1,0 +1,395 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {};
+	objectVersion = 56;
+	objects = {
+		000000000000000000000001 /* AppDelegate.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = "AppDelegate.swift";
+			sourceTree = "<group>";
+		};
+		000000000000000000000002 /* JournalController.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = "JournalController.swift";
+			sourceTree = "<group>";
+		};
+		000000000000000000000003 /* JournalTests.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = "JournalTests.swift";
+			sourceTree = "<group>";
+		};
+		000000000000000000000004 /* record-meal.js */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.javascript;
+			path = "record-meal.js";
+			sourceTree = "<group>";
+		};
+		000000000000000000000005 /* Assets.xcassets */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = folder.assetcatalog;
+			path = "Assets.xcassets";
+			sourceTree = "<group>";
+		};
+		000000000000000000000006 /* Info.plist */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = text.plist.xml;
+			path = "Info.plist";
+			sourceTree = "<group>";
+		};
+		000000000000000000000007 /* OFL.txt */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = text;
+			path = "../assets/diary/OFL.txt";
+			sourceTree = "SOURCE_ROOT";
+		};
+		000000000000000000000008 /* LICENSE.txt */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = text;
+			path = "../assets/food/LICENSE.txt";
+			sourceTree = "SOURCE_ROOT";
+		};
+		000000000000000000000009 /* NOTICE.txt */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = text;
+			path = "../assets/food/NOTICE.txt";
+			sourceTree = "SOURCE_ROOT";
+		};
+		00000000000000000000000A /* package_web.py */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = text.script.python;
+			path = "package_web.py";
+			sourceTree = "<group>";
+		};
+		00000000000000000000000B /* OneBiteOnePage.app */ = {
+			isa = PBXFileReference;
+			explicitFileType = wrapper.application;
+			includeInIndex = 0;
+			path = OneBiteOnePage.app;
+			sourceTree = BUILT_PRODUCTS_DIR;
+		};
+		00000000000000000000000C /* JournalTests.xctest */ = {
+			isa = PBXFileReference;
+			explicitFileType = wrapper.cfbundle;
+			includeInIndex = 0;
+			path = JournalTests.xctest;
+			sourceTree = BUILT_PRODUCTS_DIR;
+		};
+		000000000000000000000011 /* Files */ = {
+			isa = PBXGroup;
+			children = (
+				00000000000000000000000D /* App Sources */,
+				00000000000000000000000E /* Test Sources */,
+				00000000000000000000000F /* Licenses */,
+				00000000000000000000000A /* package_web.py */,
+				000000000000000000000010 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		00000000000000000000000D /* App Sources */ = {
+			isa = PBXGroup;
+			children = (
+				000000000000000000000001 /* AppDelegate.swift */,
+				000000000000000000000002 /* JournalController.swift */,
+				000000000000000000000005 /* Assets.xcassets */,
+				000000000000000000000006 /* Info.plist */,
+			);
+			path = "OneBiteOnePage";
+			sourceTree = "<group>";
+		};
+		00000000000000000000000E /* Test Sources */ = {
+			isa = PBXGroup;
+			children = (
+				000000000000000000000003 /* JournalTests.swift */,
+				000000000000000000000004 /* record-meal.js */,
+			);
+			path = "JournalTests";
+			sourceTree = "<group>";
+		};
+		00000000000000000000000F /* Licenses */ = {
+			isa = PBXGroup;
+			children = (
+				000000000000000000000007 /* OFL.txt */,
+				000000000000000000000008 /* LICENSE.txt */,
+				000000000000000000000009 /* NOTICE.txt */,
+			);
+			sourceTree = "<group>";
+		};
+		000000000000000000000010 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				00000000000000000000000B /* OneBiteOnePage.app */,
+				00000000000000000000000C /* JournalTests.xctest */,
+			);
+			sourceTree = "<group>";
+		};
+		000000000000000000000012 /* AppDelegate.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 000000000000000000000001 /* AppDelegate.swift */;
+		};
+		000000000000000000000013 /* JournalController.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 000000000000000000000002 /* JournalController.swift */;
+		};
+		000000000000000000000014 /* App Sources Phase */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				000000000000000000000012 /* AppDelegate.swift in Sources */,
+				000000000000000000000013 /* JournalController.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		000000000000000000000015 /* Assets.xcassets in Resources */ = {
+			isa = PBXBuildFile;
+			fileRef = 000000000000000000000005 /* Assets.xcassets */;
+		};
+		000000000000000000000016 /* OFL.txt in Resources */ = {
+			isa = PBXBuildFile;
+			fileRef = 000000000000000000000007 /* OFL.txt */;
+		};
+		000000000000000000000017 /* LICENSE.txt in Resources */ = {
+			isa = PBXBuildFile;
+			fileRef = 000000000000000000000008 /* LICENSE.txt */;
+		};
+		000000000000000000000018 /* NOTICE.txt in Resources */ = {
+			isa = PBXBuildFile;
+			fileRef = 000000000000000000000009 /* NOTICE.txt */;
+		};
+		000000000000000000000019 /* App Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				000000000000000000000015 /* Assets.xcassets in Resources */,
+				000000000000000000000016 /* OFL.txt in Resources */,
+				000000000000000000000017 /* LICENSE.txt in Resources */,
+				000000000000000000000018 /* NOTICE.txt in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		00000000000000000000001A /* JournalTests.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 000000000000000000000003 /* JournalTests.swift */;
+		};
+		00000000000000000000001B /* Test Sources Phase */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				00000000000000000000001A /* JournalTests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		00000000000000000000001C /* record-meal.js in Resources */ = {
+			isa = PBXBuildFile;
+			fileRef = 000000000000000000000004 /* record-meal.js */;
+		};
+		00000000000000000000001D /* Test Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				00000000000000000000001C /* record-meal.js in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		00000000000000000000001E /* Bundle offline journal */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = ();
+			inputPaths = ();
+			name = "Bundle offline journal";
+			outputPaths = ("$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/journal.html");
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "set -eu\n/usr/bin/python3 \"$SRCROOT/package_web.py\" \"$SCRIPT_OUTPUT_FILE_0\"\n";
+		};
+		000000000000000000000021 /* Journal host proxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 00000000000000000000001F /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 000000000000000000000020;
+			remoteInfo = OneBiteOnePage;
+		};
+		000000000000000000000022 /* Journal host dependency */ = {
+			isa = PBXTargetDependency;
+			target = 000000000000000000000020 /* OneBiteOnePage */;
+			targetProxy = 000000000000000000000021 /* Journal host proxy */;
+		};
+		000000000000000000000020 /* OneBiteOnePage */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 000000000000000000000023 /* OneBiteOnePage Configurations */;
+			buildPhases = (
+				000000000000000000000014 /* App Sources Phase */,
+				000000000000000000000019 /* App Resources */,
+				00000000000000000000001E /* Bundle offline journal */,
+			);
+			buildRules = ();
+			dependencies = (
+
+			);
+			name = OneBiteOnePage;
+			productName = OneBiteOnePage;
+			productReference = 00000000000000000000000B /* OneBiteOnePage.app */;
+			productType = "com.apple.product-type.application";
+		};
+		000000000000000000000025 /* JournalTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 000000000000000000000024 /* JournalTests Configurations */;
+			buildPhases = (
+				00000000000000000000001B /* Test Sources Phase */,
+				00000000000000000000001D /* Test Resources */,
+			);
+			buildRules = ();
+			dependencies = (
+				000000000000000000000022 /* Journal host dependency */,
+			);
+			name = JournalTests;
+			productName = JournalTests;
+			productReference = 00000000000000000000000C /* JournalTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
+		000000000000000000000026 /* Project Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CLANG_ENABLE_MODULES = "YES";
+				CODE_SIGN_STYLE = "Automatic";
+				IPHONEOS_DEPLOYMENT_TARGET = "17.0";
+				SDKROOT = "iphoneos";
+				SWIFT_VERSION = "5.0";
+				TARGETED_DEVICE_FAMILY = "1";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = "NO";
+				ENABLE_TESTABILITY = "YES";
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				DEBUG_INFORMATION_FORMAT = "dwarf";
+				ONLY_ACTIVE_ARCH = "YES";
+			};
+			name = Debug;
+		};
+		000000000000000000000027 /* Project Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CLANG_ENABLE_MODULES = "YES";
+				CODE_SIGN_STYLE = "Automatic";
+				IPHONEOS_DEPLOYMENT_TARGET = "17.0";
+				SDKROOT = "iphoneos";
+				SWIFT_VERSION = "5.0";
+				TARGETED_DEVICE_FAMILY = "1";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = "NO";
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				SWIFT_COMPILATION_MODE = "wholemodule";
+				VALIDATE_PRODUCT = "YES";
+			};
+			name = Release;
+		};
+		000000000000000000000028 /* Project Configurations */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				000000000000000000000026 /* Project Debug */,
+				000000000000000000000027 /* Project Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		000000000000000000000029 /* OneBiteOnePage Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = "AppIcon";
+				CURRENT_PROJECT_VERSION = "1";
+				ENABLE_USER_SCRIPT_SANDBOXING = "NO";
+				GENERATE_INFOPLIST_FILE = "NO";
+				INFOPLIST_FILE = "OneBiteOnePage/Info.plist";
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
+				MARKETING_VERSION = "0.1.0";
+				PRODUCT_BUNDLE_IDENTIFIER = "com.magicyinyin.yikouyiye";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+			};
+			name = Debug;
+		};
+		00000000000000000000002A /* OneBiteOnePage Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = "AppIcon";
+				CURRENT_PROJECT_VERSION = "1";
+				ENABLE_USER_SCRIPT_SANDBOXING = "NO";
+				GENERATE_INFOPLIST_FILE = "NO";
+				INFOPLIST_FILE = "OneBiteOnePage/Info.plist";
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
+				MARKETING_VERSION = "0.1.0";
+				PRODUCT_BUNDLE_IDENTIFIER = "com.magicyinyin.yikouyiye";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+			};
+			name = Release;
+		};
+		000000000000000000000023 /* OneBiteOnePage Configurations */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				000000000000000000000029 /* OneBiteOnePage Debug */,
+				00000000000000000000002A /* OneBiteOnePage Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		00000000000000000000002B /* JournalTests Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = "YES";
+				PRODUCT_BUNDLE_IDENTIFIER = "com.magicyinyin.yikouyiye.tests";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/OneBiteOnePage.app/OneBiteOnePage";
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @loader_path/Frameworks";
+				SKIP_INSTALL = "YES";
+			};
+			name = Debug;
+		};
+		00000000000000000000002C /* JournalTests Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = "YES";
+				PRODUCT_BUNDLE_IDENTIFIER = "com.magicyinyin.yikouyiye.tests";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/OneBiteOnePage.app/OneBiteOnePage";
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @loader_path/Frameworks";
+				SKIP_INSTALL = "YES";
+			};
+			name = Release;
+		};
+		000000000000000000000024 /* JournalTests Configurations */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				00000000000000000000002B /* JournalTests Debug */,
+				00000000000000000000002C /* JournalTests Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		00000000000000000000001F /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastUpgradeCheck = 2600;
+				TargetAttributes = { 000000000000000000000025 = { TestTargetID = 000000000000000000000020; }; };
+			};
+			buildConfigurationList = 000000000000000000000028 /* Project Configurations */;
+			compatibilityVersion = "Xcode 14.0";
+			developmentRegion = zh_CN;
+			hasScannedForEncodings = 0;
+			knownRegions = (zh_CN, Base);
+			mainGroup = 000000000000000000000011 /* Files */;
+			productRefGroup = 000000000000000000000010 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				000000000000000000000020 /* OneBiteOnePage */,
+				000000000000000000000025 /* JournalTests */,
+			);
+		};
+	};
+	rootObject = 00000000000000000000001F /* Project object */;
+}

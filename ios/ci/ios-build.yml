@@ -1,0 +1,40 @@
+name: iPhone beta build
+on:
+  push:
+    branches: [ios/testflight]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - name: Archive iPhone Release
+        run: |
+          xcodebuild -version
+          xcodebuild archive -quiet -project ios/OneBiteOnePage.xcodeproj -scheme OneBiteOnePage -configuration Release -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/OneBiteOnePage.xcarchive" CODE_SIGNING_ALLOWED=NO
+      - name: Verify archive resources
+        run: |
+          app="$RUNNER_TEMP/OneBiteOnePage.xcarchive/Products/Applications/OneBiteOnePage.app"
+          test -s "$app/journal.html"
+          test -s "$app/Assets.car"
+          test -x "$app/OneBiteOnePage"
+          ditto -c -k --keepParent "$RUNNER_TEMP/OneBiteOnePage.xcarchive" "$RUNNER_TEMP/OneBiteOnePage-unsigned.zip"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: iPhone-unsigned-archive
+          path: ${{ runner.temp }}/OneBiteOnePage-unsigned.zip
+          retention-days: 7
+      - name: Test photo capture, append and reopen in WebKit
+        run: |
+          device=$(xcrun simctl list devices available -j | python3 -c 'import json,sys; devices=[d for r,ds in json.load(sys.stdin)["devices"].items() if ".iOS-" in r for d in ds if d["name"].startswith("iPhone")]; devices.sort(key=lambda d:d["name"]!="iPhone 17"); print(devices[0]["udid"])')
+          xcodebuild test -project ios/OneBiteOnePage.xcodeproj -scheme OneBiteOnePage -destination "platform=iOS Simulator,id=$device" -parallel-testing-enabled NO -resultBundlePath "$RUNNER_TEMP/JournalTests.xcresult" CODE_SIGNING_ALLOWED=NO
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: iOS-test-results
+          path: ${{ runner.temp }}/JournalTests.xcresult
+          if-no-files-found: ignore
+          retention-days: 7

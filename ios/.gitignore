@@ -1,0 +1,6 @@
+xcuserdata/
+build/
+DerivedData/
+*.xcarchive
+*.ipa
+__pycache__/
