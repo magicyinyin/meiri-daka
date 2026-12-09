@@ -287,10 +287,8 @@ details.day-note:not([open]), details.account-card:not([open]) { padding-block: 
 .memo-topic-group h2 {font-size:.9rem;color:#506950;margin:0 0 5px;}
 .memo-topic-group .memo-record {margin:0;background:transparent;border:0;border-bottom:1px solid var(--book-border);border-radius:0;}
 
-/* Large lettering carries the same handwriting as the journal into navigation and daily cards. */
-.book-nav button, h1.book-heading, .book-heading h1, .focus-card .focus-title,
-.mast-date h1, .day-path h2, .task-head h2, .memo-bar h2, .memo-topic-group h2,
-.memo-record > summary span, .cloud-gate h2, .plan-editor h2 {
+/* Dates, meal titles and personal notes carry the handwriting. */
+.mast-date h1, .meal-focus .focus-title, .day-note textarea {
   font-family: var(--diary-hand);
   font-weight: 400;
 }

@@ -132,6 +132,8 @@ function validFieldChange(change) {
   if (field === "journalLayout") return value===null || change.day <= new Date(Date.now()+8*3600000).toISOString().slice(0,10) &&
     validJournalLayout(value);
   if (field === "journalArrangement") return value === null || value === "cascade" || value === "fan";
+  if (field === "journalFeaturedPhoto") return value===null || change.day <= new Date(Date.now()+8*3600000).toISOString().slice(0,10) &&
+    (value==="auto" || validPhotoField(value));
   if (field === "weatherStamp") return value === null || (typeof value === "string" && /^[晴大部朗多云阴雾毛雨雪阵雷]+ · -?\d{1,2}°C$/.test(value) && value.length < 25);
   if (typeof field === "string" && field.startsWith("label_")) {
     return validPhotoField(field.slice(6)) && (value === null || typeof value === "string" && value.length <= 120);

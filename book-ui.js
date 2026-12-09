@@ -153,6 +153,8 @@ async function bookDrawDays(container, stamp) {
     stickerDays:Object.keys(db.days).filter(day=>!isFuture(day) && (validLuobo(db.days[day].luoboSticker) || db.days[day].journalLayout?.length || placedJournalPieces(db.days[day]).length)),
     stickerForDay:function (day) { return db.days[day]?.luoboSticker; },
     layoutForDay:day=>db.days[day]?.journalLayout,
+    featuredForDay:day=>db.days[day]?.journalFeaturedPhoto,
+    onFeature:(form,day,field)=>sheetSave(form,day,data=>{data.journalFeaturedPhoto=field;}),
     onLayout:saveJournalLayout,
     stickersForDay:day=>placedJournalPieces(db.days[day]),
     decorationPhoto:(day,id)=>decorations.get(day+"/"+id),

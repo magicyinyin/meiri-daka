@@ -113,6 +113,11 @@ test("CAS concurrent records, plans, journal, unsafe keys and old fields",async(
   await call("a","/api/book","PATCH",{...changes(day,"journalArrangement","fan"),onlyMissing:true});
   assert.equal((await read(call("a","/api/book"))).days[day].journalArrangement, "cascade");
   assert.equal((await call("a","/api/book","PATCH",changes(day,"journalArrangement","invalid"))).status, 400);
+  for (const slot of ["breakfastDone","eat_12345678","deco_12345678","auto"]) {
+    const saved = await read(call("a","/api/book","PATCH",changes(day,"journalFeaturedPhoto",slot)));
+    assert.equal(saved.days[day].journalFeaturedPhoto,slot);
+  }
+  assert.equal((await call("a","/api/book","PATCH",changes(day,"journalFeaturedPhoto","not-a-photo"))).status,400);
   assert.equal((await read(call("b","/api/book"))).days[day], undefined);
   for(const [d,f,v] of [[day,"__proto__","x"],["2026-02-30","lunchDone",true],[day,"constructor",true]])assert.equal((await call("a","/api/book","PATCH",changes(d,f,v))).status,400);
   assert.equal((await call("a","/api/book","PATCH",{plans:[{from:day,week:[]}]})).status,400);

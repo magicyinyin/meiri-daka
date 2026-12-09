@@ -115,6 +115,8 @@
           backupCheck(!isFuture(day) && validJournalLayout(value));
         } else if (field === "journalArrangement") {
           backupCheck(value === "cascade" || value === "fan");
+        } else if (field === "journalFeaturedPhoto") {
+          backupCheck(!isFuture(day) && (value==="auto" || backupStickerField(value)));
         } else if (field === "weatherStamp") {
           backupCheck(typeof value === "string" && /^[晴大部朗多云阴雾毛雨雪阵雷]+ · -?\d{1,2}°C$/.test(value) && value.length < 25);
         } else if (field === "journalNote") {

@@ -6,6 +6,8 @@
       fridayPrep: "周五备餐", weekendActivity: "周末活动"
     }));
     var mealAliases = { breakfastDone: "breakfast", lunchDone: "lunch", dinnerDone: "dinner", meal1Done: "meal1", meal2Done: "meal2" };
+    var mealFields = new Set(Object.values(mealAliases));
+    var mealLabels = new Set(Array.from(mealFields,field=>defaultTitles.get(field)));
     var byMonth = new Map();
     var months;
 
@@ -57,6 +59,7 @@
       var label = typeof entry.label === "string" ? entry.label.trim() : "";
       items.set(field, {
         isMemo: isMemo,
+        photoField: entry.blob ? entry.field : previous?.photoField,
         annotation: entry.annotation || previous?.annotation || "",
         body: typeof entry.body === "string" ? entry.body : (previous && previous.body) || "",
         label: label || (previous && previous.label) || defaultTitles.get(field) || "日常记录",
@@ -130,7 +133,14 @@
       }
     });
     viewer.addEventListener("close", function () { if (!viewer.open) fullImage.removeAttribute("src"); });
-    viewer.append(fullImage, caption, detail, close);
+    var photoActions = element("form","journal-photo-actions");
+    var feature = element("button","journal-feature");
+    feature.type = "button";
+    var error = element("p");
+    error.setAttribute("data-error","");
+    error.setAttribute("role","status");
+    photoActions.append(feature,close,error);
+    viewer.append(fullImage, caption, detail, photoActions);
     page.append(viewer);
 
     function discard(leaf) {
@@ -141,9 +151,10 @@
       });
     }
 
-    function photoButton(item, dayLabel) {
+    function photoButton(item, dayLabel, day) {
       var button = element("button", "journal-tile");
       button.type = "button";
+      button.dataset.photoField = item.photoField;
       var label = dayLabel + " · " + (item.annotation || item.label);
       var status = item.done ? "已打卡" : "已留照";
       button.setAttribute("aria-label", "放大" + label + "贴纸，" + status);
@@ -167,6 +178,8 @@
       var mat = element("span", "journal-photo-mat");
       mat.append(image);
       var name = element("span", "journal-item-name", item.annotation || item.label);
+      var handCaption = item.isMemo || Object.hasOwn(mealAliases,item.photoField) || mealLabels.has(item.label);
+      if (handCaption) name.classList.add("hand-caption");
       if (item.annotation && item.annotation !== item.label) {
         var dish = item.annotation.slice(item.label.length+3);
         name.textContent = item.label+" · ";
@@ -179,9 +192,15 @@
         fullImage.alt = label + "贴纸";
         viewer.setAttribute("aria-label", "放大查看" + label + "贴纸");
         caption.textContent = label;
+        caption.classList.toggle("hand-caption",handCaption);
         detail.textContent = item.isMemo && item.body !== item.label ? item.body : "";
         detail.hidden = !detail.textContent;
         detail.scrollTop = 0;
+        var chosen = handlers.featuredForDay?.(day) === item.photoField;
+        feature.hidden = !handlers.onFeature || day > handlers.today;
+        feature.textContent = chosen ? "恢复默认主图" : "设为本页主图";
+        feature.onclick = () => handlers.onFeature(photoActions,day,chosen ? "auto" : item.photoField);
+        error.textContent = "";
         viewer.showModal();
       });
       return button;
@@ -279,6 +298,10 @@
       var noteText = typeof notes[day] === "string" ? notes[day].trim() : "";
       var note = noteText ? movable(element("p", "journal-note", noteText),"note") : null;
       var photos = [];
+      var layout = handlers.layoutForDay?.(day);
+      var featured = handlers.featuredForDay?.(day);
+      var leadLayout = !!featured || !layout?.length;
+      var stickers = handlers.stickersForDay?.(day) || [];
       var checks = element("ul", "journal-checks");
       var memoGroup = element("div", "journal-memos");
       var shownLabels = new Set();
@@ -286,7 +309,7 @@
         var item = pair[1];
         shownLabels.add(item.label);
         if (item.blob) {
-          const tile = movable(photoButton(item,label),"photo:"+pair[0]);
+          const tile = movable(photoButton(item,label,day),"photo:"+pair[0]);
           movable(tile.querySelector(".journal-item-name"),"caption:"+pair[0]);
           photos.push(tile);
         }
@@ -298,7 +321,11 @@
             if (body) memo.append(element("p", "", body));
             memoGroup.append(movable(memo,"memo:"+pair[0]));
           }
-        } else if (!item.blob) checks.append(movable(element("li", "", item.label),"check:"+pair[0]));
+        } else if (!item.blob) {
+          var check = movable(element("li", "", item.label),"check:"+pair[0]);
+          if (mealFields.has(pair[0])) check.className = "meal-name";
+          checks.append(check);
+        }
       });
       (activities[day] || []).forEach(function (activity,i) {
         if (typeof activity !== "string" || !activity.trim() || shownLabels.has(activity.trim())) return;
@@ -306,6 +333,16 @@
         checks.append(movable(element("li", "", activity.trim()),"activity:"+i));
       });
 
+      var albumLead = decorPhotoField.test(featured) && stickers.some(pair=>pair[0]===featured) && handlers.decorationPhoto?.(day,featured);
+      if (albumLead) {
+        var tile = movable(photoButton({photoField:featured,blob:albumLead,label:"相册照片"},label,day),"photo:"+featured);
+        tile.dataset.piece = featured;
+        movable(tile.querySelector(".journal-item-name"),"caption:"+featured);
+        photos.unshift(tile);
+      } else {
+        var favoriteIndex = photos.findIndex(tile=>tile.dataset.photoField===featured);
+        if (favoriteIndex>0) photos.unshift(photos.splice(favoriteIndex,1)[0]);
+      }
       var photoCount = photos.length;
       block.dataset.layout = photoCount >= 3 ? "album" : photoCount ? "snapshot" : "letter";
       if (photoCount) {
@@ -313,8 +350,9 @@
         if (note && Array.from(noteText).length <= 40 && noteText.split(/\r?\n/).length <= 3) {
           aside = note;
           note = null;
-        } else if (photoCount <= 3) aside = character;
+        } else if (photoCount <= 3 && !leadLayout) aside = character;
         var boards = pastePhotos(block, photos, aside);
+        if (leadLayout) boards[0].classList.add("journal-lead-board");
         var style = handlers.arrangementForDay && handlers.arrangementForDay(day);
         if (!arrangements.includes(style)) style = Number(day.slice(8)) % 2 ? "cascade" : "fan";
         arrangePhotos(boards, style);
@@ -322,7 +360,6 @@
       if (note) block.append(note);
       if (memoGroup.childElementCount) block.append(memoGroup);
       if (checks.childElementCount) block.append(checks);
-      var stickers = handlers.stickersForDay?.(day) || [];
       if (!noteText && !items.length && !checks.childElementCount && !stickers.length && !recordDays.has(day)) {
         block.classList.add("journal-unwritten");
         var blank = element("div", "journal-blank");
@@ -352,6 +389,7 @@
       var layer = element("div", "luobo-layer");
       block.append(layer);
       stickers.forEach(function ([id, sticker]) {
+        if (albumLead && id === featured) return;
         var button = element("button", "luobo-piece");
         button.type = "button";
         button.dataset.piece = id;
@@ -382,8 +420,8 @@
       });
       const leaf={node:block};
       if (handlers.onLayout && day<=handlers.today) {
-        leaf.disposeLayout=bindJournalLayout(block,layer,handlers.layoutForDay?.(day),
-          positions=>handlers.onLayout(day,positions),()=>{
+        leaf.disposeLayout=bindJournalLayout(block,layer,layout,
+          positions=>handlers.onLayout(day,positions,leadLayout && !!photoCount),()=>{
             if (fold || current!==leaf) return false;
             touch=null;
             return true;
@@ -863,6 +901,8 @@ function editJournalPiece(day,id,piece,source,images,paper) {
     ${images?.uncut?'<p>没能分清主体和背景，已为你保留整张照片。</p>':""}
     <label>大小<input type="range" name="size" min="${text?14:16}" max="${text?32:photo?60:38}" value="${piece.size}"></label>
     <label>旋转<input type="range" name="angle" min="-${limit}" max="${limit}" value="${piece.angle}"></label>
+    ${photo ? '<label class="photo-feature-choice"><input type="checkbox" name="featurePhoto"'+
+      (db.days[day]?.journalFeaturedPhoto===id?' checked':'')+'>作为本页主图</label>' : ""}
     <div class="luobo-actions">${existing?'<button type="button" data-remove-piece>移除这张</button>':""}
     <button class="food-confirm" type="submit">${existing?"贴好了":"贴到手账"}</button></div>`);
   form.classList.add("luobo-adjust");
@@ -888,6 +928,9 @@ function editJournalPiece(day,id,piece,source,images,paper) {
     b.onclick=()=>{version=b.dataset.version;update();};
   }
   function update() {
+    const featured=photo && form.elements.featurePhoto.checked;
+    size.closest("label").hidden=featured;
+    angle.closest("label").hidden=featured;
     if(text) {
       preview.textContent=words.value || "写下这一刻…";
       preview.dataset.ink=color;
@@ -896,10 +939,10 @@ function editJournalPiece(day,id,piece,source,images,paper) {
     } else {
       const src=images?urls[version]:photo?source:luoboSrc(piece.pose);
       if(src && preview.getAttribute("src")!==src) preview.src=src;
-      preview.style.width=size.value+"%";
+      preview.style.width=featured?"80%":size.value+"%";
       for(const b of form.querySelectorAll("[data-version]")) b.setAttribute("aria-pressed",String(b.dataset.version===version));
     }
-    preview.style.transform="rotate("+angle.value+"deg)";
+    preview.style.transform="rotate("+(featured?-5:angle.value)+"deg)";
   }
   form.oninput=update;
   update();
@@ -927,7 +970,11 @@ function editJournalPiece(day,id,piece,source,images,paper) {
         if(account) cloudCheck(account);
         error.textContent="";
       }
-      sheetSave(form,day,d=>{if(remove) delete d[id];else d[id]=next;});
+      sheetSave(form,day,d=>{
+        if(remove) delete d[id];else d[id]=next;
+        if(photo && !remove && form.elements.featurePhoto.checked) d.journalFeaturedPhoto=id;
+        else if(photo && d.journalFeaturedPhoto===id) d.journalFeaturedPhoto="auto";
+      });
       if(images && dialog.open && !cloudMode && saveError) await deleteMealSticker(day,id);
     } catch(err) {
       error.textContent=err.message || "没有保存成功，请重试。";
@@ -952,10 +999,11 @@ function validJournalLayout(layout) {
     return true;
   });
 }
-function saveJournalLayout(day,layout) {
+function saveJournalLayout(day,layout,leadLayout) {
   if(isFuture(day) || cloudMode && cloudState!=="ready" || !validJournalLayout(layout)) return false;
   const previous=db.days[day];
   db.days[day]={...previous,journalLayout:layout};
+  if(leadLayout && !previous?.journalFeaturedPhoto) db.days[day].journalFeaturedPhoto="auto";
   save();
   if(!cloudMode && saveError) {
     if(previous) db.days[day]=previous; else delete db.days[day];
