@@ -726,7 +726,7 @@
 </style>
 <link rel="stylesheet" href="journal.css?v=20261208create">
 <link rel="stylesheet" href="journal-shell.css?v=20261208petal">
-<link rel="stylesheet" href="nutrition.css?v=20261208exercise">
+<link rel="stylesheet" href="nutrition.css?v=20261209meal">
 <link rel="stylesheet" href="review.css?v=20261208profile">
 </head>
 <body>
@@ -739,10 +739,10 @@
 <script src="memos.js?v=20261203collage"></script>
 <script src="food-recognition.js?v=20261208food"></script>
 <script src="food-guide.js?v=20261208paper"></script>
-<script src="nutrition.js?v=20261208exercise"></script>
+<script src="nutrition.js?v=20261209meal"></script>
 <script src="diet-plan.js?v=20261208paper"></script>
 <script src="review.js?v=20261208exercise"></script>
-<script src="book-ui.js?v=20261208create"></script>
+<script src="book-ui.js?v=20261209meal"></script>
 <script>
   var STORAGE_KEY = "meal-habit-checkin-v1";
   var WEEK_SHORT = ["一", "二", "三", "四", "五", "六", "日"];
@@ -1488,6 +1488,7 @@
 
   function focusField(fields, d) {
     if (fields.indexOf(pickedField) !== -1) return pickedField;
+    if (selected === todayKey() && dietFor(selected)) return mealAt(minuteNow());
     var required = requiredFields(selected);
     return required.find(function (field) { return !satisfied(field, d); }) || "";
   }
@@ -2074,6 +2075,7 @@
           cardIntro("今天是休息日", "", "每周计划", "yay")) + '</div></section>';
     }
     var card = planCard(field, selected);
+    if (!future && dietFor(selected) && isMeal(field)) return todayMealCard(selected,field,d);
     var done = satisfied(field, d);
     var reduced = done && !d[field] && !dietFor(selected);
     var status = future ? "安排预览" : !card.action ? "可选项目" : reduced ? "已减量" : done ? "已打卡" : "待打卡";
@@ -2082,11 +2084,8 @@
     html += photoControls(selected, field, future);
     if (dietFor(selected) && field === "strength") {
       if (!future) html += '<button class="focus-primary" data-food="home">记录居家运动</button>';
-    } else if (dietFor(selected) && isMeal(field)) {
-      var recorded = mealRows(d,field).length > 0;
-      if (!future) html += '<div class="meal-quick"><button data-food="meal" data-field="'+field+'">'+
-        (recorded ? "补充食物" : "手动记餐")+'</button><button data-act="focus-toggle" data-field="'+field+'">'+
-        (done ? (recorded ? "仅撤销打卡" : "撤销打卡") : "只打卡")+'</button></div>'+mealDrinkLine(field,d);
+    } else if (future && dietFor(selected) && isMeal(field)) {
+      return html + '</div></section>';
     } else if (card.action) {
       if (!future) {
         html += '<button type="button" class="focus-primary" data-act="focus-toggle" data-field="' + (reduced ? "reduced" : field) + '">' +
@@ -2106,7 +2105,8 @@
     var other = dietFor(selected) ? planItems(selected).filter(item => !dailyCore.includes(item.id)) : [];
     var field = focusField(fields.concat(other.map(item => item.id)), d);
     var future = isFuture(selected);
-    var html = focusCard(field, d, future, detailsOpen === field);
+    var focus = focusCard(field, d, future, detailsOpen === field);
+    var html = dietFor(selected) ? focus + nutritionPanel(selected) : nutritionPanel(selected) + focus;
     if (fields.includes(lastMarked) && d[lastMarked]) {
       var amount = isMeal(lastMarked) ? mealDrinkTotal(d,lastMarked) : 0;
       html += '<p class="last-action" role="status"><span>已记 · ' + esc(planCard(lastMarked, selected).title) + '</span>' +
@@ -2280,8 +2280,9 @@
         else if (mealWaterDraft(selected,fname)) day["water_"+fname]=250;
       }
       if (act === "focus-toggle") {
-        lastMarked = day[fname] && planCard(fname, selected) ? fname : "";
-        pickedField = day[fname] ? "" : (app.querySelector(".focus-card").dataset.focus || "");
+        var keepMeal = dietFor(selected) && isMeal(fname);
+        lastMarked = !keepMeal && day[fname] && planCard(fname, selected) ? fname : "";
+        pickedField = keepMeal ? fname : day[fname] ? "" : (app.querySelector(".focus-card").dataset.focus || "");
       } else if (act === "undo-last") {
         pickedField = fname;
         lastMarked = "";

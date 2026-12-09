@@ -6,6 +6,11 @@ function minuteNow() {
   const now = new Date();
   return ((now.getUTCHours() + 8) % 24) * 60 + now.getUTCMinutes();
 }
+function mealAt(minutes) {
+  if (minutes < 11 * 60) return "breakfastDone";
+  if (minutes < 17 * 60) return "lunchDone";
+  return "dinnerDone";
+}
 function clockText(minutes) {
   const local = (minutes % 1440 + 1440) % 1440;
   return [Math.floor(local / 60), local % 60].map(n => String(n).padStart(2,"0")).join(":");
@@ -205,6 +210,27 @@ function dinnerIdeas(rows,plan,actions=[]) {
 function waterOnlyMeals(data) {
   return Object.keys(mealNames).filter(id=>data["water_"+id] && !data["eat_"+id]);
 }
+function todayMealCard(day,field,data) {
+  const name=mealNames[field], rows=mealRows(data,field);
+  const recorded=rows.length>0 || data[field];
+  const capture=recorded?"补一份":"拍"+name;
+  const slot=' data-photo-day="'+esc(day)+'" data-photo-field="'+esc(field)+'"';
+  const file='class="photo-file" type="file" accept="image/*" data-meal-photo'+slot;
+  const status=rows.length?"已记 "+rows.length+" 份":recorded?"已打卡":"";
+  const entries=rows.map(row=>'<button type="button" class="meal-entry" data-food="edit-entry" data-entry="'+esc(row.field)+
+    '" aria-label="'+esc("修改 "+clockText(row.time)+" 的"+row.name)+'"><time>'+clockText(row.time)+'</time><span>'+esc(row.name)+'</span></button>').join("");
+  const toggle=data[field]?(rows.length?"仅撤销打卡":"撤销打卡"):"只打卡";
+  return '<section class="focus-card meal-focus" data-focus="'+field+'"><div class="focus-body">'+
+    '<div class="meal-heading"><h2 class="focus-title" tabindex="-1">'+name+'</h2><span>'+status+'</span></div>'+
+    '<div class="meal-photo-tools"'+slot+'><label class="meal-camera"><span class="camera-icon" aria-hidden="true"></span>'+capture+
+    '<input '+file+' capture="environment" aria-label="'+esc(recorded?"拍照为"+name+"补一份":capture)+'"></label>'+
+    '<p class="photo-status" role="status"></p>'+entries+
+    '<details class="meal-methods"><summary>其他方式</summary><div class="method-actions"><label>从相册选<input '+file+'></label>'+
+    '<button type="button" data-food="meal" data-field="'+field+'">手动记录</button>'+
+    '<button type="button" data-act="focus-toggle" data-field="'+field+'">'+toggle+'</button></div>'+mealDrinkLine(field,data)+
+    '<button type="button" class="photo-preview" data-act="photo-preview" hidden aria-label="查看原贴纸"><img alt=""></button>'+
+    '<button type="button" class="photo-remove" data-act="photo-remove" hidden>移除原贴纸</button></details></div></div></section>';
+}
 function nutritionPanel(day) {
   if (isFuture(day)) return "";
   const plan=dietFor(day), mode=dietMode(day), regular=mode==="regular";
@@ -215,14 +241,14 @@ function nutritionPanel(day) {
   const recommendation=dinnerPlan(day,rows);
   const rhythm=mode==="window" ? '<div data-window>'+windowPanel(day)+'</div>' :
     '<div class="rhythm-top"><div><span class="rhythm-kicker">'+dietModes[mode][0]+'</span><h2>'+
-    (regular?'三餐已记 '+count+' / 3':'已记 '+total+' 千卡')+'</h2></div><button class="add-food" data-food="add">＋ 记饮食</button></div>';
+    (regular?'三餐已记 '+count+' / 3':'已记 '+total+' 千卡')+'</h2></div></div>';
   const energy=regular?"":'<div class="energy-line"><button data-food="log">'+
     (mode==="energy" ? (goal?"每日目标 "+goal+" 千卡":"还没设置每日目标") : '<b>'+total+'</b> '+(goal?" / "+goal:"")+' 千卡')+
     (recommendation.incomplete?" · 有热量待补":"")+'</button><button data-food="goal">'+(recommendation.incomplete && goal?"修改目标":balance)+'</button></div>'+
     (goal?'<progress max="'+goal+'" value="'+Math.min(total,goal)+'" aria-label="已记录热量"></progress>':"");
   return '<section class="nutrition"><div class="rhythm-card">'+rhythm+energy+fluidPanel(day)+
     '<div class="energy-links"><button data-food="log">'+(day===todayKey()?"今天":"这天")+'吃了什么</button>'+
-    (mode==="window"?'<button data-food="add">＋ 记饮食</button>':"")+
+    (plan?"":'<button data-food="add">＋ 记饮食</button>')+
     (dinner?"":'<button data-food="dinner" aria-label="'+recommendation.title+'，查看晚餐推荐">'+recommendation.title+'</button>')+'</div></div>'+
     (plan?"":homePanel(day))+'</section>';
 }
@@ -526,7 +552,7 @@ function editIntake(day, id, preset={}, source=null) {
   const freeId="eat_"+crypto.randomUUID();
   const epoch=photoEpoch;
   const now=day===todayKey()?minuteNow():720;
-  const kind=mealNames[linked] || row.kind || (now<600?"早餐":now<900?"午餐":"晚餐");
+  const kind=mealNames[linked] || row.kind || mealNames[mealAt(now)];
   const kinds=["早餐","午餐","晚餐","加餐","饮料"];
   if(!dietFor(day) || !kinds.includes(kind)) kinds.push("第一餐","第二餐");
   const options=kinds.map(k=>'<option'+(kind===k?" selected":"")+'>'+k+'</option>').join("");
@@ -681,7 +707,10 @@ function editIntake(day, id, preset={}, source=null) {
         if(!waterOnly) d[field]=item;
         if(meal && !old) {
           d[meal]=true;
-          if(selected===day) {pickedField="";lastMarked=meal;}
+          if(selected===day) {
+            const keepMeal=dietFor(day) && agendaFields(day).includes(meal);
+            pickedField=keepMeal?meal:"";lastMarked=keepMeal?"":meal;
+          }
         }
         if(!waterOnly && item.kcal!==0 && item.time>d.lastBite) delete d.lastBite;
         if(intakePhotoSlot(field)===field && (picked || d["label_"+field])) d["label_"+field]=item.name;
@@ -709,6 +738,11 @@ function startNutrition() {
     }
     const b=event.target.closest("[data-food]");
     if(!b || (b.dataset.food!=="goal" && isFuture(selected)) || cloudMode && cloudState!=="ready") return;
+    if(b.dataset.food==="edit-entry") {
+      const id=b.dataset.entry;
+      if(intakePattern.test(id) && get(selected)[id]) editIntake(selected,id);
+      return;
+    }
     if(b.dataset.food==="meal" || b.dataset.food==="meal-drink") {
       const meal=b.dataset.field;
       if(b.dataset.food==="meal-drink" && mealDrinkTotal(get(selected),meal)) {

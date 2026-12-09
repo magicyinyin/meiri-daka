@@ -77,10 +77,10 @@ body:has(.food-sheet[open]) { overflow:hidden; }
   color: var(--ink);
 }
 .diet-setup [hidden], .food-sheet [hidden] { display: none !important; }
-.diet-setup button, .diet-other > button, .meal-quick button {
+.diet-setup button, .diet-other > button {
   min-height: 44px; border: 0; background: transparent; color: var(--accent-ink); font-size: 1rem; padding: 6px 0;
 }
-.diet-nav, .diet-setup header, .diet-choices summary, .meal-quick {
+.diet-nav, .diet-setup header, .diet-choices summary {
   display: flex; align-items: center; justify-content: space-between; gap: 10px;
 }
 .diet-nav span, .diet-nav button { color: var(--accent-ink); font: 400 1rem/1.45 var(--diary-hand); }
@@ -130,10 +130,6 @@ body:has(.food-sheet[open]) { overflow:hidden; }
 .diet-other { margin:12px 0; padding:0 6px; }
 .diet-other > button { margin-right:15px; text-align:left; }
 .day-path:has(.path-stop:nth-child(6):last-child) .path-stops { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); }
-.meal-quick { justify-content:flex-start; margin:5px 0 -6px; gap:24px; }
-.meal-quick button { font-size:.94rem; padding:6px 2px; }
-.focus-card:has(.meal-quick) .photo-capture { background:var(--accent); color:white; border-color:transparent; padding:6px 16px; font-size:1rem; }
-.focus-card:has(.meal-quick) .photo-actions { gap:5px 12px; }
 @media(max-width:360px) {
   .diet-setup { padding-inline:14px; }
   .diet-setup h1 { font-size:1.35rem; }
@@ -150,19 +146,25 @@ body:has(.food-sheet[open]) { overflow:hidden; }
 .diet-other { border-top:1px dashed var(--edge); }
 .legacy-meal > summary { font-size:.95rem; padding:10px 0; }
 .food-grid:has(> label[hidden]) { grid-template-columns:1fr; }
-.focus-card:has(.meal-quick) .focus-body { padding:16px 18px 13px; }
-.focus-card:has(.meal-quick) .kitty-intro { grid-template-columns:minmax(0,1fr) 27%; }
-.focus-card:has(.meal-quick) .focus-note { margin-top:4px; }
-.focus-card:has(.meal-quick) .meal-photo-tools { margin-top:6px; }
 .day-path { margin-top:16px; }
-@media(min-width:370px) {
-  .focus-card:has(.meal-quick) .focus-body { display:grid; grid-template-columns:1fr auto; align-items:center; }
-  .focus-card:has(.meal-quick) .kitty-intro { grid-column:1 / -1; }
-  .focus-card:has(.meal-quick) .meal-quick { gap:12px; margin:6px 0 0; }
-  .focus-card:has(.meal-quick) .photo-actions { gap:4px; }
-  .focus-card:has(.meal-quick) .photo-capture { padding:6px 10px; }
-  .focus-card:has(.meal-quick) .photo-library { padding:4px; }
-}
+.meal-focus { margin-bottom:14px; }
+.meal-focus .focus-body { padding:16px 18px 5px; }
+.meal-heading, .meal-camera, .method-actions, .meal-entry { display:flex; align-items:center; }
+.meal-heading { justify-content:space-between; gap:12px; }
+.meal-heading span, .meal-entry time { color:var(--muted); font-size:.875rem; }
+.meal-focus .meal-photo-tools { margin-top:12px; }
+.meal-camera, .method-actions label { position:relative; cursor:pointer; }
+.meal-camera { justify-content:center; gap:10px; min-height:48px; border-radius:14px; background:var(--accent); color:white; font-size:1.0625rem; font-weight:650; }
+.meal-camera:focus-within, .method-actions label:focus-within { outline:2px solid var(--accent); outline-offset:3px; }
+.meal-methods > summary { width:fit-content; min-height:44px; padding:11px 0; color:var(--muted); font:inherit; font-size:.9375rem; cursor:pointer; }
+.method-actions { flex-wrap:wrap; gap:2px 16px; }
+.method-actions button, .method-actions label, .meal-entry { min-height:44px; padding:8px 0; border:0; background:none; color:var(--accent-ink); font:inherit; font-size:1rem; }
+.method-actions label { display:inline-flex; align-items:center; }
+.meal-entry { width:100%; gap:12px; text-align:left; border-bottom:1px solid var(--edge); color:var(--ink); cursor:pointer; }
+.meal-entry time { flex-shrink:0; font-variant-numeric:tabular-nums; }
+.meal-entry span { flex:1; overflow-wrap:anywhere; }
+.meal-entry::after { content:""; width:7px; height:7px; border:solid var(--muted); border-width:1.5px 1.5px 0 0; transform:rotate(45deg); margin-right:4px; }
+.meal-focus .meal-drink-line { margin-bottom:8px; }
 
 /* Keep estimates and hydration inside the existing meal confirmation. */
 .food-sheet [data-reference], .drink-reminder {

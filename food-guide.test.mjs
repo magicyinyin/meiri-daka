@@ -72,6 +72,12 @@ test("water with a meal and independent cups do not change the meal's energy",()
   assert.equal(ctx.fluidState(day).total,550);
 });
 
+test("the current meal changes at 11:00 and 17:00 Shanghai time",()=>{
+  for(const [minute,meal] of [[0,"breakfastDone"],[659,"breakfastDone"],[660,"lunchDone"],[1019,"lunchDone"],[1020,"dinnerDone"],[1439,"dinnerDone"]]) {
+    assert.equal(ctx.mealAt(minute),meal);
+  }
+});
+
 test("new breakfast items never reuse food, water or sticker slots; editing keeps the selected ID",()=>{
   const day="2026-12-08", data={breakfastDone:true};
   ctx.db={days:{[day]:data}};

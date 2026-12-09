@@ -200,7 +200,7 @@ function renderBook(keepScroll) {
   if (cloudMode && cloudState !== "ready") app.innerHTML = bookGate();
   else if (!dietFor(todayKey()) || bookTab === "setup") renderDietSetup();
   else if (bookTab === "today") {
-    app.innerHTML = '<header class="top">' + header(weekOpen) + '</header><main class="col">' + nutritionPanel(selected) + main(detailId) +
+    app.innerHTML = '<header class="top">' + header(weekOpen) + '</header><main class="col">' + main(detailId) +
       bookDayNote() + memoComposer(selected) + '<p class="book-notice" data-book-status role="status"></p></main>' + bookNav();
     if (openOther && app.querySelector(".diet-other")) app.querySelector(".diet-other").open=true;
 
@@ -242,6 +242,9 @@ function handleBookAction(el) {
   if (action === "tab" || action === "book-mode") {
     if (action === "tab") {
       if (!Object.hasOwn(bookIcons, el.dataset.tab)) return true;
+      if (el.dataset.tab === "today" && bookTab !== "today" && selected === todayKey()) {
+        pickedField = ""; lastMarked = "";
+      }
       if (bookTab !== el.dataset.tab) closePlanEditor();
       bookTab = el.dataset.tab;
     } else bookMode = el.dataset.mode === "memos" ? "memos" : "days";
@@ -270,6 +273,28 @@ function handleBookAction(el) {
 }
 
 function startBook() {
+  // A Home Screen app may resume the same document at the next meal.
+  var mealWhenHidden = "";
+  var mealPicker = null;
+  app.addEventListener("click",function (event) {
+    if (event.target.matches(".meal-focus input[type=file]")) mealPicker = event.target;
+  });
+  function pickerClosed(event) {
+    if (event.target === mealPicker) mealPicker = null;
+  }
+  app.addEventListener("change",pickerClosed);
+  app.addEventListener("cancel",pickerClosed,true);
+  document.addEventListener("visibilitychange",function () {
+    var current = mealAt(minuteNow());
+    if (document.hidden) { mealWhenHidden = current; return; }
+    var changed = mealWhenHidden && mealWhenHidden !== current;
+    mealWhenHidden = "";
+    if (changed && bookTab === "today" && selected === todayKey() && app.querySelector(".meal-focus") &&
+        !mealPicker?.isConnected && !photoBusy && !planDraft && !bookNoteDrafts.size &&
+        !app.querySelector("dialog[open], [data-memo-editor], input:focus:not([type=file]), textarea:focus")) {
+      pickedField = ""; lastMarked = ""; renderBook(true);
+    }
+  });
   app.addEventListener("input",function (event) {
     if (event.target.matches("[data-note-form] textarea")) bookNoteDrafts.set(selected,event.target.value);
   });
@@ -307,7 +332,7 @@ function startBook() {
       var version = bookRenderVersion;
       refreshCloud().then(function (ok) {
         if (ok && version === bookRenderVersion && !planDraft && !app.querySelector("[data-diet-setup], [data-memo-editor], .food-sheet[open], [data-with-water][aria-pressed=true]") && !bookNoteDrafts.size &&
-          !photoBusy && !app.querySelector("input:focus,textarea:focus")) renderBook(true);
+          !photoBusy && !mealPicker?.isConnected && !app.querySelector("input:focus,textarea:focus")) renderBook(true);
       });
     }
     window.addEventListener("pageshow",function (e) { if (e.persisted) syncVisible(); });
