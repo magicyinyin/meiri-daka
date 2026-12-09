@@ -1,5 +1,5 @@
 // Weights stay on the profile subpage. They never populate setup or diary text.
-let weightRange=30, reviewDay="";
+let weightRange=30, reviewDay="", reviewDayOpen=false;
 function profileReviewLinks() {
   return `<section class="profile-reviews" aria-label="记录与回顾">
     <button type="button" class="review-entry scale-entry" data-act="review-weight">
@@ -27,10 +27,21 @@ function weightGoal(today) {
   const since=Object.keys(db.days).filter(k=>k<=today && Number.isInteger(db.days[k].weightGoal10)).sort().pop();
   return since ? db.days[since].weightGoal10 : 0;
 }
-function meanWeight(rows,from,to) {
+function measuredWeek(rows,from,to) {
   const active=rows.filter(r=>r.day>=from && r.day<=to);
-  if(!active.length) return null;
-  return active.reduce((sum,r)=>sum+r.value,0)/active.length;
+  const count=active.length;
+  const mean=count ? active.reduce((sum,r)=>sum+r.value,0)/count : null;
+  return {count,mean};
+}
+function weightComparison(current,previous) {
+  if(!current.count && !previous.count) return "这两周还没有称重记录。";
+  if(!current.count) return "本周称重后，就能和上周比较。";
+  if(!previous.count) return "上周没有称重记录，暂时无法比较。";
+  // Stored weights and means are in tenths of a kilogram.
+  const delta=current.mean-previous.mean;
+  if(!delta) return "两周的实测均重持平。";
+  if(Math.abs(delta)<1) return "两周的实测均重相差不到 0.1 kg。";
+  return "本周均重比上周"+(delta>0?"高 ":"低 ")+kg(Math.abs(delta))+" kg。";
 }
 function weightChart(rows,today,range) {
   const first=addDays(today,1-range);
@@ -65,9 +76,9 @@ function weightChart(rows,today,range) {
 function weightPage() {
   const today=todayKey(),rows=weightsUntil(today),latest=rows.at(-1),goal=weightGoal(today);
   const monday=mondayOf(today);
-  const avg=meanWeight(rows,monday,today);
-  const last=meanWeight(rows,addDays(monday,-7),addDays(monday,-1));
-  const stat=v=>v===null?"暂无":kg(v)+" kg";
+  const current=measuredWeek(rows,monday,today);
+  const previous=measuredWeek(rows,addDays(monday,-7),addDays(monday,-1));
+  const average=(label,week)=>`<div><dt>${label}</dt><dd><strong>${week.count?kg(week.mean)+' <small>kg</small>':"—"}</strong><span>实测 ${week.count} 天</span></dd></div>`;
   const history=rows.slice().reverse().map(r=>`<button data-act="review-measure" data-day="${r.day}"><span>${r.day===today?"今天":r.day.replaceAll("-",".")}</span><b>${kg(r.value)} kg</b><span>修改</span></button>`);
   return `<main class="book-main review-main">
     <header class="review-head"><h1 class="book-heading">体重记录</h1><button data-act="tab" data-tab="profile">返回我的</button></header>
@@ -77,8 +88,9 @@ function weightPage() {
         <button class="scale-record" data-act="review-measure">${latest?.day===today?"修改今天":"记体重"}</button></div>
       <div class="range-tabs" role="group" aria-label="体重趋势范围">${[7,30,90].map(n=>`<button data-act="review-range" data-range="${n}" aria-pressed="${weightRange===n}">近 ${n} 天</button>`).join("")}</div>
       ${weightChart(rows,today,weightRange)}
-      <div class="scale-stats"><div><small>本周平均</small>${stat(avg)}</div><div><small>上周平均</small>${stat(last)}</div>
-        <button data-act="review-goal"><small>目标体重</small>${goal?kg(goal)+" kg":"选填"}</button></div>
+      <div class="scale-comparison"><dl>${average("本周均重",current)}${average("上周均重",previous)}</dl>
+        <p>${weightComparison(current,previous)}</p></div>
+      <button class="scale-goal" data-act="review-goal">目标体重 <span>${goal?kg(goal)+" kg":"选填"}</span></button>
     </section>
     <div class="review-head"><h2>称重记录</h2><button data-act="review-measure" data-past>补记体重</button></div>
     <div class="scale-history">${history.slice(0,5).join("")}${history.length>5?`<details><summary>更早的 ${history.length-5} 笔</summary>${history.slice(5).join("")}</details>`:""}</div>
@@ -127,70 +139,87 @@ function weekSnapshot(day,today) {
   const days=Array.from({length:7},(_,i)=>{
     const key=addDays(monday,i),future=key>today;
     const record=future?{}:db.days[key]||{};
-    const meals=Object.keys(mealNames).filter(id=>record[id] || mealRows(record,id).length);
-    const other=!future && intakes(key).some(row=>row.kind!=="饮料" && row.kcal!==0);
+    const entries=future?[]:intakeRows(record);
+    const meals=Object.keys(mealNames).filter(id=>record[id] || entries.some(row=>row.kind===mealNames[id]));
+    const food=!!meals.length || entries.some(row=>row.kind!=="饮料" && row.kcal!==0);
     const fluid=future?{total:0,goal:0}:fluidState(key);
-    const workout=workoutSummary(sessions.filter(s=>s.key===key));
-    return {key,future,meals,food:!!(meals.length||other),water:fluid.total,goal:fluid.goal,
-      activity:Number(!!record.lunchWalk)+Number(!!record.dinnerWalk),
-      workout,sessions:workout.count};
+    const training=sessions.filter(s=>s.key===key);
+    const walks=["lunchWalk","dinnerWalk"].filter(id=>record[id]);
+    return {key,future,meals,entries,food,water:fluid.total,goal:fluid.goal,walks,activity:walks.length,
+      training,workout:workoutSummary(training),sessions:training.length};
   });
   const count=fn=>days.filter(fn).length;
   const sum=field=>days.reduce((n,d)=>n+d[field],0);
-  return {days,workout:workoutSummary(sessions),foodDays:count(d=>d.food),exercise:sum("sessions"),walks:sum("activity"),
+  return {days,workout:workoutSummary(sessions),foodDays:count(d=>d.food),exercise:sessions.length,walks:sum("activity"),
     waterDays:count(d=>d.water>0),goalDays:count(d=>d.goal>0),
     reached:count(d=>d.goal>0 && d.water>=d.goal),water:sum("water")};
 }
-function weekPage() {
-  const today=todayKey();
-  const day=reviewDay && reviewDay<=today ? reviewDay : today;
-  const s=weekSnapshot(day,today),first=s.days[0].key,last=s.days[6].key;
-  const current=last>=today,active=s.days.find(d=>d.key===day);
-  const dateLabel=first.slice(0,4)===today.slice(0,4)?formatMD(first):first.slice(0,4)+"年"+formatMD(first);
-  const max=Math.max(1,...s.days.map(d=>d.water));
-  const weekdays="一二三四五六日";
-  const highlight=!s.foodDays && !s.waterDays && !s.exercise && !s.walks ?
-    (current?"记下第一餐，这里就有了故事。":"这周还没有记录。"):
-    s.exercise>=2?"这周的居家运动目标完成啦！":
-    s.walks?"饭后起身活动了 "+s.walks+" 次。":
-    s.foodDays?"有 "+s.foodDays+" 天留下了饮食记录。":"有 "+s.waterDays+" 天记下了喝过的饮品。";
-  const days=s.days.map((d,i)=>{
-    const dots=["breakfastDone","lunchDone","dinnerDone"].map(id=>`<i class="${d.meals.includes(id)?"marked":""}"></i>`).join("");
-    const label=formatMD(d.key)+(d.future?"，尚未到来":"，"+d.meals.length+" 餐，饮用 "+d.water+" 毫升，饭后活动 "+d.activity+" 次，居家运动 "+d.sessions+" 次");
-    return `<button data-act="review-day" data-day="${d.key}" aria-pressed="${d.key===day}" aria-label="${label}" ${d.future?"disabled":""}>
-      <span>${weekdays[i]}</span><b>${Number(d.key.slice(-2))}</b><span class="meal-marks">${dots}</span>
-      <span class="water-bar"><i style="height:${d.water?Math.max(6,100*d.water/max):0}%"></i></span>
-      <span class="activity-mark">${d.activity||"·"}</span><span class="sport-mark">${d.sessions||"·"}</span>
-    </button>`;
-  }).join("");
-  const waterText=s.goalDays?"达到饮用目标 "+s.reached+" 天":"记录饮用量 "+s.waterDays+" 天";
-  const details=active.meals.map(id=>mealRows(db.days[day],id).map(row=>row.name).join("、")||mealNames[id]);
-  for(const row of intakes(day)) if(!mealByKind(row.kind)) details.push(row.name);
-  const showEnergy=dietMode(day)!=="regular";
-  const weekBurn=showEnergy?burnText(s.workout):"";
-  const lines=[];
-  if(details.length) lines.push(esc(details.join("、")));
-  if(active.water) lines.push("饮用 "+fluidText(active.water,active.goal));
-  if(active.activity) lines.push("饭后活动 "+active.activity+" 次");
-  if(active.sessions) {
-    lines.push("居家运动 "+active.sessions+" 次");
-    if(active.workout.minutes) lines.push(active.workout.minutes+" 分钟");
-    if(showEnergy && active.workout.known) lines.push(burnText(active.workout));
+function weeklyHeadline(s,current) {
+  const week=current?"这周":"那周";
+  if(s.exercise>=2) return week+"居家运动了 "+s.exercise+" 次，完成了周目标。";
+  if(s.exercise===1) return week+"记了 1 次居家运动，"+(current?"再动 1 次就达标。":"当周目标是 2 次。");
+  if(s.walks) return week+"饭后活动了 "+s.walks+" 次。";
+  if(s.foodDays) return week+"有 "+s.foodDays+" 天记下了吃过的食物。";
+  if(s.waterDays) return week+"有 "+s.waterDays+" 天记下了喝过的水和饮品。";
+  if(s.days.some(d=>d.entries.length)) return week+"留下了饮品记录。";
+  return week+"还没有饮食、饮水或运动记录。";
+}
+function reviewDayDetails(d) {
+  const groups=new Map(d.meals.map(id=>[mealNames[id],[]]));
+  for(const row of d.entries) {
+    if(!groups.has(row.kind)) groups.set(row.kind,[]);
+    groups.get(row.kind).push(clockText(row.time)+"　"+row.name);
   }
+  for(const rows of groups.values()) if(!rows.length) rows.push("已打卡");
+  if(d.water) groups.set("饮用量",[fluidText(d.water,d.goal)]);
+  if(d.activity) groups.set("饭后活动",d.walks.map(id=>id==="lunchWalk"?"午餐后":"晚餐后"));
+  if(d.sessions) {
+    const showEnergy=dietMode(d.key)!=="regular";
+    const workouts=d.training.map(session=>{
+      const parts=[clockText(session.time),workoutTypes[session.kind][0]];
+      if(session.minutes!==null) parts.push(session.minutes+" 分钟");
+      if(showEnergy && session.kcal!==null) parts.push((session.manual?"记录消耗 ":"估算消耗约 ")+session.kcal+" 千卡");
+      return parts.join(" · ");
+    });
+    groups.set("居家运动",workouts);
+  }
+  const list=Array.from(groups,([name,rows])=>`<div><dt>${esc(name)}</dt><dd>${rows.map(row=>`<span>${esc(row)}</span>`).join("")}</dd></div>`).join("");
+  return `<h3>${formatMD(d.key)}的记录</h3>${list?"<dl>"+list+"</dl>":"<p>这天还没有饮食、饮水或运动记录。</p>"}`;
+}
+function weekPage() {
+  const today=todayKey(),anchor=reviewDay && reviewDay<=today ? reviewDay : today;
+  const s=weekSnapshot(anchor,today),first=s.days[0].key,last=s.days[6].key;
+  const current=last>=today,selected=reviewDayOpen && s.days.find(d=>d.key===reviewDay && !d.future);
+  const dateLabel=first.slice(0,4)===today.slice(0,4)?formatMD(first):first.slice(0,4)+"年"+formatMD(first);
+  const weekdays="一二三四五六日";
+  const days=s.days.map((d,i)=>{
+    const label=formatMD(d.key)+" 星期"+weekdays[i]+(d.key===today?"，今天":d.future?"，尚未到来":"");
+    return `<button type="button" data-act="review-day" data-day="${d.key}" aria-controls="review-day-details"
+      aria-pressed="${selected?.key===d.key}" aria-label="${label}" ${d.key===today?'aria-current="date"':""} ${d.future?"disabled":""}>
+      <span>${d.key===today?"今天":"周"+weekdays[i]}</span><b>${Number(d.key.slice(-2))}</b></button>`;
+  }).join("");
+  const stats=[["记饮食",s.foodDays+" 天"],["日均饮用",s.waterDays?Math.round(s.water/s.waterDays)+" mL":"暂无记录"],
+    ["饭后活动",s.walks+" 次"],["居家运动",s.exercise+" 次 / 目标 2 次"]];
+  if(s.waterDays && s.goalDays) stats.push(["达到饮用目标",s.reached+" 天"]);
+  if(s.workout.known && dietMode(current?today:last)!=="regular") {
+    const partial=s.workout.known<s.workout.count?"（"+s.workout.known+" 次有记录）":"";
+    stats.push(["运动消耗","约 "+s.workout.kcal+" 千卡"+partial]);
+  }
+  const summary=weeklyHeadline(s,current);
+  const summaryBody=`<span class="week-sentence">${summary}</span><img alt="" src="${s.exercise>=2?STICKERS.yay:STICKERS.move}">`;
+  const hasRecords=s.days.some(d=>d.food || d.water || d.activity || d.sessions || d.entries.length);
   return `<main class="book-main review-main">
     <header class="review-head"><h1 class="book-heading">每周回顾</h1><button data-act="tab" data-tab="profile">返回我的</button></header>
+    ${hasRecords?`<details class="week-paper"><summary class="week-top">${summaryBody}<small>全周统计</small></summary>
+      <dl class="week-totals">${stats.map(([label,value])=>`<div><dt>${label}</dt><dd>${value}</dd></div>`).join("")}</dl>
+      ${s.waterDays?'<p class="scale-note">日均饮用量只算有饮用记录的日子。</p>':""}</details>`:`<div class="week-paper week-top">${summaryBody}</div>`}
+    <div class="week-range"><button data-act="review-prev" ${first<="1900-01-01"?"disabled":""}>上周</button><b>${dateLabel} – ${formatMD(last)}</b>
+      <button data-act="review-next" ${current?"disabled":""}>下周</button></div>
     ${current?"":'<button class="week-now" data-act="review-now">回到本周</button>'}
-    <div class="week-range"><button data-act="review-prev">上周</button><b>${dateLabel} – ${formatMD(last)}</b><button data-act="review-next" ${current?"disabled":""}>下周</button></div>
-    <section class="week-paper">
-      <div class="week-top"><div><h2>${current?"这一周的我":"那一周的我"}</h2><p>${highlight}</p>${weekBurn?"<p>本周"+(s.workout.known===s.workout.count?"运动":"")+weekBurn+"</p>":""}</div><img alt="" src="${s.exercise>=2?STICKERS.yay:STICKERS.move}"></div>
-      <div class="week-nums"><div><b>${s.foodDays}<small> 天</small></b>记饮食</div><div><b>${s.waterDays?Math.round(s.water/s.waterDays):"—"}<small> mL</small></b>日均饮用</div><div><b>${s.exercise}<small> 次</small></b>居家运动</div></div>
-      <div class="week-grid" role="group" aria-label="按日期查看记录">
-        <div class="week-key"><span>星期</span><span>日期</span><span>早中晚</span><span>饮用量</span><span>饭后</span><span>运动</span></div>${days}
-      </div>
-      <div class="week-details" aria-live="polite"><b>${formatMD(day)} · 星期${weekdays[weekdayIndex(day)]}</b>
-        <p>${lines.length?lines.join(" · "):"这天还没留下记录。"}</p></div>
-    </section>
-    <p class="scale-note">${waterText}。日均只算有饮用记录的日子，点日期看当天明细。</p></main>`;
+    <section class="week-browse" aria-labelledby="daily-review-title"><h2 id="daily-review-title">点日期看记录</h2>
+      <div class="review-days" role="group" aria-labelledby="daily-review-title">${days}</div>
+      <div class="week-details" id="review-day-details" aria-live="polite">${selected?reviewDayDetails(selected):""}</div>
+    </section></main>`;
 }
 function handleReview(el) {
   const action=el.dataset.act;
@@ -198,7 +227,7 @@ function handleReview(el) {
     closePlanEditor();
     bookNotice="";
     if(action==="review-weight") { bookTab="weight"; weightRange=30; }
-    else { bookTab="trends"; reviewDay=""; }
+    else { bookTab="trends"; reviewDay=""; reviewDayOpen=false; }
     renderBook(false); return;
   }
   if(action==="review-measure" || action==="review-goal") {
@@ -211,12 +240,25 @@ function handleReview(el) {
     const range=Number(el.dataset.range);
     if([7,30,90].includes(range)) weightRange=range;
   } else if(action==="review-day") {
-    if(backupDay(el.dataset.day) && !isFuture(el.dataset.day)) reviewDay=el.dataset.day;
-  } else if(action==="review-now") reviewDay="";
+    const day=el.dataset.day;
+    if(!backupDay(day) || isFuture(day)) return;
+    reviewDayOpen=reviewDay!==day || !reviewDayOpen;
+    reviewDay=day;
+    const details=app.querySelector("#review-day-details");
+    for(const button of app.querySelectorAll(".review-days button")) {
+      button.setAttribute("aria-pressed",String(reviewDayOpen && button.dataset.day===day));
+    }
+    const entry=weekSnapshot(day,todayKey()).days.find(d=>d.key===day);
+    details.innerHTML=reviewDayOpen?reviewDayDetails(entry):"";
+    return;
+  } else if(action==="review-now") { reviewDay=""; reviewDayOpen=false; }
   else if(action==="review-prev" || action==="review-next") {
     const target=addDays(reviewDay||todayKey(),action==="review-next"?7:-7);
     if(target<"1900-01-01") return;
     reviewDay=target>todayKey()?todayKey():target;
+    reviewDayOpen=false;
   }
   renderBook(true);
+  const control=action==="review-range" ? '.range-tabs [aria-pressed="true"]' : '[data-act="'+action+'"]:not(:disabled)';
+  (app.querySelector(control) || app.querySelector('.review-days [aria-current="date"]'))?.focus({preventScroll:true});
 }

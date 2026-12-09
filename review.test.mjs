@@ -12,8 +12,10 @@ test("body weight uses measured days only and is separate from check-ins and dia
     "2026-12-06":{weight10:557},"2026-12-07":{weightGoal10:0},"2026-12-08":{weight10:555}};
   const rows=ctx.weightsUntil("2026-12-07");
   assert.equal(rows.length,2);
-  assert.equal(ctx.kg(ctx.meanWeight(rows,"2026-11-30","2026-12-06")),"55.6");
-  assert.equal(ctx.meanWeight(rows,"2026-12-07","2026-12-07"),null);
+  const previous=ctx.measuredWeek(rows,"2026-11-30","2026-12-06");
+  assert.deepEqual({...previous},{count:2,mean:555.5});
+  assert.equal(ctx.kg(previous.mean),"55.6");
+  assert.deepEqual({...ctx.measuredWeek(rows,"2026-12-07","2026-12-07")},{count:0,mean:null});
   assert.equal(ctx.weightGoal("2026-12-06"),540);
   assert.equal(ctx.weightGoal("2026-12-07"),0);
   assert.equal(ctx.hasJournalActivity("2026-12-02"),false);
@@ -31,6 +33,29 @@ test("weekly review separates quick meals, drinks, post-meal activity and exerci
   assert.equal(s.water,1000); assert.equal(s.waterDays,3); assert.equal(s.reached,1);
   assert.equal(s.walks,2);assert.equal(s.exercise,2);
   assert.equal(s.days.filter(d=>d.future).length,3);
+  assert.match(ctx.weeklyHeadline(s,true),/居家运动了 2 次，完成了周目标/);
+  assert.equal(s.days[3].training.length,2);
+  assert.deepEqual([...s.days[3].walks],["dinnerWalk"]);
+});
+test("weekly weight comparison handles missing weeks, either direction and sub-tenth differences",()=>{
+  const compare=(a,b)=>ctx.weightComparison({count:a===null?0:1,mean:a},{count:b===null?0:1,mean:b});
+  assert.match(compare(null,null),/还没有称重/);
+  assert.match(compare(null,555),/本周称重后/);
+  assert.match(compare(555,null),/上周没有/);
+  assert.match(compare(555,555),/持平/);
+  assert.match(compare(555.49,555.51),/不到 0.1 kg/);
+  assert.match(compare(555,560),/低 0.5 kg/);
+  assert.match(compare(561,558),/高 0.3 kg/);
+});
+test("the weekly headline distinguishes incomplete exercise, other records and an empty week",()=>{
+  const day="2026-12-08",current=()=>ctx.weekSnapshot(day,day);
+  ctx.db.days={[day]:{home_00000001:600}};
+  assert.match(ctx.weeklyHeadline(current(),true),/再动 1 次/);
+  assert.doesNotMatch(ctx.weeklyHeadline(current(),false),/再动/);
+  ctx.db.days={[day]:{water_a1234567:300}};
+  assert.match(ctx.weeklyHeadline(current(),true),/1 天.*饮品/);
+  ctx.db.days={[day]:{weight10:560}};
+  assert.match(ctx.weeklyHeadline(current(),true),/还没有饮食/);
 });
 test("sticker rotation is stable and only local approved artwork can be rendered",()=>{
   const ids=vm.runInContext("Object.keys(luoboPoses)",ctx);
