@@ -1,6 +1,8 @@
 # 一口一页 · iPhone 测试版
 
-用 Xcode 打开 `OneBiteOnePage.xcodeproj`，选择共享方案 `OneBiteOnePage` 和一台 iPhone 模拟器运行。支持 iOS 17 及以上。执行 Product → Test 会在独立存储中模拟选择餐食照片、保存、补记第二份并重新打开手账。
+用 Xcode 打开 `OneBiteOnePage.xcodeproj`，选择共享方案 `OneBiteOnePage` 和一台 iPhone 模拟器运行。支持 iOS 17 及以上。执行 Product → Test 会在独立存储中模拟选择餐食照片、暂存、确认、补记第二份并重新打开手账。
+
+从「今天」拍下的餐食照片会暂存在当前设备。确认前不计入饮食、手账或备份，换设备前请先确认要保留的照片。
 
 构建时会从仓库根目录打包现有网页、模型、贴纸和字体。游客手账在 App 内离线可用。「我的」中的「登录并同步」沿用系统浏览器里的账号版。本机、Safari 和账号各有自己的存储。把本机记录带入账号时，在原记录所在的客户端导出 `.daka`，到登录版确认导入。
 

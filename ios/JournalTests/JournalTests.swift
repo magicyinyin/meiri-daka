@@ -45,11 +45,12 @@ final class JournalTests: XCTestCase {
         let result = try await reopened.callAsyncJavaScript("""
             const names = intakes(todayKey()).map(row => row.name);
             const photos = await listGuestStickerEntries();
+            const pending = await draftTransaction("readonly", store => store.index("owner").count(draftOwner()));
             const canvas = document.createElement('canvas');
             canvas.width = canvas.height = 192;
             canvas.getContext('2d').fillRect(0, 0, 192, 192);
             const candidates = await recognizeFood(canvas);
-            return names.includes('面包') && names.includes('鸡蛋') && photos.length === 1 && candidates?.length > 0;
+            return pending === 0 && names.length === 2 && names.includes('面包') && names.includes('鸡蛋') && photos.length === 1 && candidates?.length > 0;
             """, arguments: [:], in: nil, contentWorld: .page)
         XCTAssertEqual(result as? Bool, true)
     }
