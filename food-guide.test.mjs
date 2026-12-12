@@ -46,6 +46,71 @@ test("camera choices group similar labels and use the same guide as typing",()=>
   assert.equal(ctx.portionChoices([{name:"Eggplant",score:.9}])[0].name,"茄子");
   assert.equal(ctx.portionChoices([{name:"Rice noodles",score:.9}])[0].name,"汤面");
 });
+
+test("a memory offers the latest portion for the whole dish, including custom names and zero calories",()=>{
+  const day="2026-12-11";
+  const meal=(name,kcal,time,ml)=>({kind:"早餐",name,kcal,time,ml});
+  ctx.db={days:{
+    "2026-12-10":{eat_breakfastDone:meal("抹茶面包50克",200,530)},
+    [day]:{
+      eat_breakfastDone:meal("抹茶面包８０ 克",285,565),
+      eat_latte000:meal("无糖拿铁 380 mL",159,560,380),
+      eat_food0001:meal("抹茶面包70克",252,530),
+      eat_food0002:meal("鸡蛋、牛奶250mL",231,580,250),
+      eat_food0003:meal("美式",0,600,400),
+      eat_food0004:meal("面包",null,590),
+      eat_food0005:meal("早餐",500,570),
+      water_test0000:250
+    },
+    "2026-12-12":{eat_breakfastDone:meal("抹茶面包",388,550)}
+  }};
+  const memory=ctx.foodMemory(day);
+  assert.equal(memory.match("抹茶面包").kcal,285);
+  assert.equal(memory.match("抹茶面包50克"),undefined);
+  assert.equal(memory.match("无糖拿铁").ml,380);
+  assert.equal(memory.match("拿铁"),undefined);
+  assert.equal(memory.match("鸡蛋"),undefined);
+  assert.equal(memory.match("牛奶"),undefined);
+  assert.equal(memory.match("鸡蛋、牛奶").kcal,231);
+  assert.equal(memory.match("早餐"),undefined);
+  assert.equal(memory.match("美式").kcal,0);
+  assert.equal(memory.match("面包").kcal,null);
+  assert.deepEqual(Array.from(memory.favorites("早餐")),["抹茶面包"]);
+  assert.deepEqual(Array.from(memory.favorites("午餐")),[]);
+  const camera=ctx.portionChoices([{name:"Coffee",score:.93}])[0];
+  assert.equal(memory.match(camera.name).ml,400);
+});
+
+test("photo suggestions can offer a frequent variant without changing typed matches or inferring a combo",()=>{
+  const day="2026-12-11";
+  const meal=name=>({kind:"早餐",name,kcal:235,time:520});
+  const data={eat_breakfastDone:meal("抹茶面包80克"),eat_drink123:meal("拿铁、鸡蛋")};
+  ctx.db={days:{"2026-12-10":data,[day]:{...data,
+    eat_lunchDone:{kind:"午餐",name:"抹茶面包100克",kcal:300,time:750}}}};
+  const memory=ctx.foodMemory(day);
+  assert.equal(memory.match("面包"),undefined);
+  assert.equal(memory.photoFavorite("面包","早餐"),"抹茶面包");
+  assert.equal(memory.match("抹茶面包","早餐").kcal,235);
+  assert.equal(memory.match("抹茶面包","午餐").kcal,300);
+  assert.equal(memory.photoFavorite("面包","午餐"),undefined);
+  assert.equal(memory.photoFavorite("鸡蛋","早餐"),undefined);
+  assert.equal(memory.photoFavorite("抹茶面包","早餐"),undefined);
+  ctx.db={days:{}};
+  assert.equal(memory.photoFavorite("面包","早餐"),undefined);
+});
+
+test("food memories follow edits and account changes without extra storage",()=>{
+  const day="2026-12-11";
+  const data={eat_breakfastDone:{name:"两个鸡蛋",kind:"早餐",time:500,kcal:165}};
+  ctx.db={days:{[day]:data}};
+  assert.equal(ctx.foodMemory(day).match("鸡蛋").kcal,165);
+  data.eat_breakfastDone.name="水煮蛋";
+  assert.equal(ctx.foodMemory(day).match("鸡蛋"),undefined);
+  const old=ctx.foodMemory(day);
+  ctx.db={days:{}};
+  assert.equal(old.match("水煮蛋"),undefined);
+  assert.equal(ctx.foodMemory(day).match("水煮蛋"),undefined);
+});
 test("one cup is never counted twice on an edit, goal is dated",()=>{
   const day="2026-12-08", data={waterGoal:2000,water_test1234:250,eat_lunchDone:{ml:300,time:650}};
   ctx.db.days[day]=data;

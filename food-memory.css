@@ -1,0 +1,21 @@
+.food-sheet .food-memory {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  min-height: 44px;
+  margin: 4px 0 8px;
+  padding: 8px 12px;
+  border-radius: 13px;
+  background: var(--done-soft);
+  color: var(--done-ink);
+  text-align: left;
+  font: 600 .92rem/1.4 var(--ui-font);
+  white-space: nowrap;
+}
+.food-memory span {
+  font-weight: 400;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}

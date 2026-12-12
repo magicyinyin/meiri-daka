@@ -463,21 +463,6 @@
     font: 750 clamp(1.85rem, 7vw, 2.4rem)/1.18 -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
     letter-spacing: -.035em;
   }
-  .mast-progress {
-    flex: none;
-    display: grid;
-    justify-items: center;
-    min-width: 65px;
-    padding: 5px 12px 6px;
-    background: var(--done-soft);
-    color: var(--done-ink);
-    border: 1.5px solid #889a72;
-    border-radius: 15px 18px 14px 17px;
-    box-shadow: 2px 2px 0 #d9dfc8;
-    transform: rotate(3deg);
-  }
-  .mast-progress strong { font-size: 1.2rem; font-weight: 750; line-height: 1.1; font-variant-numeric: tabular-nums; }
-  .mast-progress small { font-size: .75rem; line-height: 1.4; }
   .week-actions { margin: 0; }
   .week-actions > button, .week-actions summary { color: var(--accent); }
   .week-actions summary { padding-left: 1px; }
@@ -728,8 +713,10 @@
 </style>
 <link rel="stylesheet" href="journal.css?v=20261209ink">
 <link rel="stylesheet" href="journal-shell.css?v=20261209ink">
-<link rel="stylesheet" href="nutrition.css?v=20261209ink">
+<link rel="stylesheet" href="nutrition.css?v=20261212quick">
 <link rel="stylesheet" href="review.css?v=20261209week">
+<link rel="stylesheet" href="rhythm.css?v=20261212quick">
+<link rel="stylesheet" href="food-memory.css?v=20261212quick">
 </head>
 <body>
 <div id="app"></div>
@@ -740,11 +727,12 @@
 <script src="journal.js?v=20261209ink"></script>
 <script src="memos.js?v=20261203collage"></script>
 <script src="food-recognition.js?v=20261208food"></script>
-<script src="food-guide.js?v=20261208paper"></script>
-<script src="nutrition.js?v=20261209meal"></script>
+<script src="food-guide.js?v=20261212quick"></script>
+<script src="nutrition.js?v=20261212quick"></script>
+<script src="meal-drafts.js?v=20261212quick"></script>
 <script src="diet-plan.js?v=20261208paper"></script>
 <script src="review.js?v=20261209week"></script>
-<script src="book-ui.js?v=20261209ink"></script>
+<script src="book-ui.js?v=20261212quick"></script>
 <script>
   var STORAGE_KEY = "meal-habit-checkin-v1";
   var WEEK_SHORT = ["一", "二", "三", "四", "五", "六", "日"];
@@ -1130,7 +1118,37 @@
     return out;
   }
 
-  function header(weekOpen) {
+  function dayMoment(rhythm) {
+    if (!rhythm || pickedField === rhythm.moment) return "";
+    const {moment} = rhythm;
+    let action, pose;
+    if (moment === "lunchWalk" || moment === "dinnerWalk") {
+      const active = !!get(selected)[moment];
+      const label = moment === "lunchWalk" ? "午饭后活动" : "晚饭后活动";
+      pose = active ? "yay" : "walk";
+      action = '<button type="button" data-act="toggle" data-field="'+moment+'" aria-pressed="'+active+
+        '" aria-label="'+label+'，'+(active?"已记录，点此撤销":"点此记录")+'"><span>'+label+'</span><b>'+
+        (active ? "✓ 已记录" : "动过啦，打个卡")+'</b></button>';
+    } else if (moment === "journal") {
+      pose = "duvet";
+      action = '<button type="button" data-act="tab" data-tab="journal" data-today-page><span>今天这一页</span><b>翻开手账 ›</b></button>';
+    } else if (moment === "dinner") {
+      pose = "prep";
+      const title = dinnerPlan(selected,intakes(selected)).title;
+      action = '<button type="button" data-food="dinner" aria-label="'+title+'，查看晚餐推荐"><span>晚餐吃什么？</span><b>'+title+' ›</b></button>';
+    } else {
+      const greetings = {
+        breakfast: ["bowl","早安呀"],
+        morning: ["lounge","上午好呀"],
+        lunch: ["meal","中午好呀"],
+        afternoon: ["chin","下午好呀"]
+      };
+      [pose, action] = greetings[moment];
+    }
+    return '<div class="day-moment">'+action+'<img width="62" height="62" alt="" src="'+luoboSrc(pose)+'"></div>';
+  }
+
+  function header(weekOpen, rhythm) {
     var today = todayKey();
     var wd = weekdayIndex(selected);
     var p = progress(selected);
@@ -1151,9 +1169,10 @@
         '<span class="n">' + (+key.slice(8)) + '</span><span class="mark ' + mark + '"></span></button>';
     }
     return '<div class="col"><div class="mast"><div class="mast-date"><p class="eyebrow">' + WEEK_LONG[wd] + ' · 北京时间</p><h1>' + formatMD(selected) + '</h1></div>' +
-      '<div class="mast-progress" aria-label="已完成 ' + p.done + ' 项，共 ' + p.total + ' 项"><strong>' + p.done + '/' + p.total + '</strong><small>已完成</small></div></div>' +
+      dayMoment(rhythm) + '</div>' +
       '<div class="week-actions"><details data-week' + (weekOpen ? " open" : "") + '><summary>查看本周</summary>' +
-      '<div class="range">' + label + '</div><div class="dow">' + names + '</div><div class="days">' + days + '</div><p class="goal">' + esc(goalLine(selected)) + '</p></details>' +
+      '<div class="range">' + label + '</div><div class="dow">' + names + '</div><div class="days">' + days + '</div><p class="goal">' +
+      (selected <= today && p.total ? '已完成 ' + p.done + '/' + p.total + '。' : '') + esc(goalLine(selected)) + '</p></details>' +
       (selected === today ? "" : '<button type="button" data-act="go-today">回到今天</button>') + "</div></div>";
   }
 
@@ -1488,9 +1507,57 @@
     document.querySelector('#plan-editor [data-act="plan-add"]').click();
   });
 
-  function focusField(fields, d) {
+  // One vote per day. Extras and late additions don't move the usual start of a meal.
+  function usualMealStart(day, meal, fallback) {
+    const times = [];
+    for (let offset = 1; offset <= 14; offset++) {
+      const data = db.days[addDays(day,-offset)];
+      if (!data) continue;
+      const first = mealRows(data,meal)[0];
+      if (Number.isInteger(first?.time)) times.push(first.time);
+    }
+    if (times.length < 4) return fallback;
+    times.sort((a,b) => a-b);
+    const middle = Math.floor(times.length/2);
+    const median = times.length%2 ? times[middle] : Math.round((times[middle-1]+times[middle])/2);
+    const consistent = times.filter(time => Math.abs(time-median) <= 60).length;
+    if (consistent < Math.max(4, times.length * .6)) return fallback;
+    return Math.max(fallback-60, Math.min(fallback+120, median-60));
+  }
+
+  function todayRhythm(day, now) {
+    const data = get(day);
+    const rows = intakeRows(data);
+    if (data.dinnerDone || rows.some(row => row.kcal !== 0 && (row.kind === "晚餐" || row.kind === "第二餐"))) {
+      return {meal:"dinnerDone",moment:data.dinnerWalk || now >= 21*60 ? "journal" : "dinnerWalk"};
+    }
+    const lunch = usualMealStart(day,"lunchDone",11*60);
+    let dinner = usualMealStart(day,"dinnerDone",17*60);
+    const eatingWindow = dietMode(day) === "window" && windowFor(day, now);
+    let dinnerSoon = false;
+    if (data.lunchDone && eatingWindow && eatingWindow.start !== null && eatingWindow.start >= 0 && !eatingWindow.closed) {
+      const end = eatingWindow.start+480;
+      dinner = Math.min(dinner,end-60);
+      dinnerSoon = now >= end-90;
+    }
+    // Keep the camera on a just-recorded meal even when it straddles a cutoff.
+    const fresh = meal => {
+      const time = rows.find(row => row.kind === mealNames[meal])?.time;
+      return time <= now && now-time < 30;
+    };
+    if (now >= dinner && !fresh("lunchDone")) return {meal:"dinnerDone",moment:"dinner"};
+    if (data.lunchDone) return {meal:"lunchDone",moment:dinnerSoon ? "dinner" : "lunchWalk"};
+    if (now >= lunch && !fresh("breakfastDone")) return {meal:"lunchDone",moment:now < 14*60 ? "lunch" : "afternoon"};
+    return {meal:"breakfastDone",moment:data.breakfastDone ? "morning" : "breakfast"};
+  }
+
+  function todayMealAt(day, now) {
+    return day === todayKey() ? todayRhythm(day, now).meal : mealAt(now);
+  }
+
+  function focusField(fields, d, rhythm) {
     if (fields.indexOf(pickedField) !== -1) return pickedField;
-    if (selected === todayKey() && dietFor(selected)) return mealAt(minuteNow());
+    if (rhythm) return rhythm.meal;
     var required = requiredFields(selected);
     return required.find(function (field) { return !satisfied(field, d); }) || "";
   }
@@ -1950,6 +2017,7 @@
 
   function clearPhotoSession() {
     ++photoEpoch;
+    clearDraftSession();
     ++photoReadVersion;
     photoBusy = false;
     photoReadFailed = false;
@@ -1962,10 +2030,13 @@
   }
 
   async function resetAllRecords() {
+    var owner = draftOwner();
     clearPhotoSession();
     var epoch = photoEpoch;
     photoBusy = true;
     try {
+      if (window.indexedDB) await clearMealDrafts(owner);
+      if (epoch !== photoEpoch) return;
       if (cloudMode) await cloudClearRecords();
       else {
         if (window.indexedDB) await clearMealStickers();
@@ -2013,15 +2084,28 @@
     var epoch = photoEpoch;
     var title = bookItemLabel(day,field);
     photoBusy = true;
-    photoMessage = {day:day,field:field,text:"正在制作贴纸…"};
+    var captured = {time:day===todayKey()?minuteNow():720, water:mealWaterDraft(day,field)};
+    photoMessage = {day:day,field:field,text:isMeal(field)?"正在暂存照片…":"正在制作贴纸…"};
     showPhotoState();
     try {
       var source = await decodeMealPhoto(file);
       if (epoch !== photoEpoch) return;
       if (isMeal(field)) {
-        photoMessage = null;
-        if (selected === day && bookTab === "today" && !app.querySelector("dialog[open]")) {
-          editIntake(day, null, {meal:field}, source);
+        try {
+          await stashMealPhoto(day,field,source,captured,epoch);
+          if (epoch !== photoEpoch) return;
+          photoMessage = null;
+          if (captured.water && selected===day) {
+            const water=app.querySelector('[data-with-water][aria-pressed="true"]');
+            if(water?.dataset.field===field) water.click();
+          }
+          renderMealDrafts();
+        } catch {
+          if (epoch !== photoEpoch) return;
+          photoMessage = {day:day,field:field,text:"照片没能暂存，请现在确认，或检查设备空间后重拍。"};
+          if (selected===day && bookTab==="today" && !app.querySelector("dialog[open]")) {
+            editIntake(day,null,{meal:field,time:captured.time,unsavedPhoto:true},source);
+          }
         }
         return;
       }
@@ -2101,14 +2185,14 @@
     return html + '</div></section>';
   }
 
-  function main(detailsOpen) {
+  function main(detailsOpen, rhythm) {
     var d = get(selected);
     var fields = agendaFields(selected);
     var other = dietFor(selected) ? planItems(selected).filter(item => !dailyCore.includes(item.id)) : [];
-    var field = focusField(fields.concat(other.map(item => item.id)), d);
+    var field = focusField(fields.concat(other.map(item => item.id)), d, rhythm);
     var future = isFuture(selected);
     var focus = focusCard(field, d, future, detailsOpen === field);
-    var html = dietFor(selected) ? focus + nutritionPanel(selected) : nutritionPanel(selected) + focus;
+    var html = dietFor(selected) ? focus + nutritionPanel(selected,rhythm?.moment === "dinner") : nutritionPanel(selected) + focus;
     if (fields.includes(lastMarked) && d[lastMarked]) {
       var amount = isMeal(lastMarked) ? mealDrinkTotal(d,lastMarked) : 0;
       html += '<p class="last-action" role="status"><span>已记 · ' + esc(planCard(lastMarked, selected).title) + '</span>' +
@@ -2238,7 +2322,7 @@
       return;
     }
     if (act === "reset") {
-      if (window.confirm(cloudMode ? "清除当前账号的全部手账记录和贴纸？此操作不能恢复。" : "清除这个浏览器里的全部打卡记录和贴纸？此操作不能恢复。")) {
+      if (window.confirm(cloudMode ? "清除当前账号的全部手账记录、贴纸和本机待确认照片？此操作不能恢复。" : "清除本机全部打卡记录、贴纸和待确认照片？此操作不能恢复。")) {
         resetAllRecords();
       }
       return;
@@ -2288,7 +2372,7 @@
       } else if (act === "undo-last") {
         pickedField = fname;
         lastMarked = "";
-      } else {
+      } else if (!el.closest(".day-moment")) {
         pickedField = app.querySelector(".focus-card").dataset.focus;
       }
       if (fname === "breakfastDone" && day.breakfastDone && !day.breakfast) {
@@ -2329,18 +2413,6 @@
   });
   startNutrition();
   startBook();
-  setInterval(function () {
-    var now = shanghaiNow();
-    if (now.key !== lastKey) {
-      if (selected === lastKey || mondayOf(selected) !== mondayOf(now.key)) {
-        pickedField = "";
-        lastMarked = "";
-        selected = now.key;
-      }
-      lastKey = now.key;
-      render(true);
-    }
-  }, 30000);
 </script>
 </body>
 </html>
