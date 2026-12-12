@@ -166,7 +166,7 @@ const foodGuide = (() => {
       .replace(/\((\d+(?:\.\d+)?(?:克|毫升|g|ml|l))\)/g,"$1")
       .replace(/(\d+(?:\.\d+)?(?:克|毫升|g|ml|l))的/g,"$1")
       .replace(/(?:大杯|中杯|小杯)(?=冰?美式|生椰拿铁|冰?拿铁|奶茶|咖啡)/g,"")
-      .replace(/(不加糖|无糖)(?=冰美式|黑咖啡|拿铁|美式|咖啡|茶水)/g,"");
+      .replace(/不加糖(?=冰美式|黑咖啡|拿铁|美式|咖啡|茶水)|无糖(?=冰美式|咖啡|茶水)/g,"");
     for(const part of text.split(/[、,，+;；。&和与及/：:()（）]|还有|搭配|加上|以及/).filter(Boolean)) {
       const tokens=[];
       let rest="";
@@ -340,11 +340,60 @@ function foodHint(items,kind,day,field,dish="") {
   return has("water")?"口渴时可以配杯白水或无糖茶。":"";
 }
 
+// Keep the dish and its modifiers intact. Reference foods can share a calorie
+// estimate (e.g. 三明治 and 汉堡), but must not share a person's saved portions.
+function foodMemory(day) {
+  const days=db.days, dishes=new Map();
+  const portions=/(?:\d+(?:\.\d+)?|[一二两三四五六七八九十半]+)\s*(?:公斤|千克|毫升|公升|kg|ml|克|升|斤|g|l|份|碗|个|只|颗|枚|粒|块|根|片|条|杯|罐|瓶|盒|勺|把|袋|盘|串|支|张)/ig;
+  const normalize=name=>name.normalize("NFKC").replace(/\s+/g,"").toLowerCase();
+  for(const date of Object.keys(days).filter(key=>key<=day).sort().reverse()) {
+    for(const row of intakes(date).reverse()) {
+      if(typeof row.name!=="string" || row.name.length>100 || row.name===row.kind) continue;
+      if(row.kcal!==null && !(Number.isInteger(row.kcal) && row.kcal>=0 && row.kcal<=20000)) continue;
+      if(row.ml!=null && !(Number.isInteger(row.ml) && row.ml>=0 && row.ml<=10000)) continue;
+      const name=row.name.normalize("NFKC").replace(portions,"").trim();
+      const key=normalize(name);
+      if(!key) continue;
+      if(!dishes.has(key)) dishes.set(key,{name,last:row,byKind:new Map(),counts:new Map()});
+      const {byKind,counts}=dishes.get(key);
+      if(!byKind.has(row.kind)) byKind.set(row.kind,row);
+      counts.set(row.kind,(counts.get(row.kind)||0)+1);
+    }
+  }
+  function favorites(kind) {
+    if(db.days!==days) return [];
+    return [...dishes.values()].filter(d=>d.counts.get(kind)>=2)
+      .sort((a,b)=>b.counts.get(kind)-a.counts.get(kind)).slice(0,3).map(d=>d.name);
+  }
+  function match(input,kind) {
+    if(db.days!==days) return;
+    // Only strip portions from history. A quantity in a new entry takes precedence.
+    const dish=dishes.get(normalize(input));
+    return dish?.byKind.get(kind) || dish?.last;
+  }
+  function photoFavorite(input,kind) {
+    // A generic photo prediction can suggest a familiar variant. Never replace
+    // a typed name, or turn one ingredient into a whole meal automatically.
+    const key=normalize(input);
+    if(key.length<2 || match(input)) return;
+    return favorites(kind).find(name=>normalize(name).endsWith(key) &&
+      !/[、,，+＋和与配&/；;]/.test(name) && !/\s/.test(name));
+  }
+  return {favorites,match,photoFavorite};
+}
+
 // Updates are previews until the intake form is submitted. An explicit calorie
 // correction is sticky until the user chooses to use the reference again.
 function attachFoodGuide(form, day, row, regular, locked, linked, targetField, updateButton) {
   const f=form.elements, status=form.querySelector("[data-estimate]");
   const panel=form.querySelector("[data-reference]");
+  const memory=foodMemory(day);
+  const reuse=document.createElement("button");
+  reuse.type="button";
+  reuse.className="food-memory";
+  reuse.hidden=true;
+  panel.before(reuse);
+  let recalled=null;
   const fluid=fluidState(day), data=get(day);
   const originalKind=f.kind.value;
   let manual=locked, manualMl=false, manualKind=!!linked;
@@ -353,23 +402,58 @@ function attachFoodGuide(form, day, row, regular, locked, linked, targetField, u
   const waterBox=form.querySelector("[data-water-box]");
   const waterButton=form.querySelector("[data-add-water]");
   const beverageButtons=form.querySelectorAll("[data-beverage]");
+  const drinkSummary=form.querySelector(".draft-drink summary");
   let waterField="", waterChosen=false;
   const savedExplicitWater=row.name && foodGuide.parse(row.name).items.some(t=>t.food.name==="白水");
+  function offerMemory() {
+    reuse.hidden=true;
+    if(locked || manual || manualMl || recalled) return;
+    const name=f.dish.value.trim();
+    const favorite=f.dish.dataset.auto==="yes" && memory.photoFavorite(name,f.kind.value);
+    const query=favorite || name || (form.querySelector(".food-actions") && !row.showDrink ? memory.favorites(f.kind.value)[0] : "");
+    if(!query) return;
+    const previous=memory.match(query,f.kind.value);
+    if(!previous) return;
+    const energy=regular ? null : previous.kcal;
+    if(previous.name===name && (!previous.ml || previous.ml===Number(ml.value)) &&
+       (energy===null || String(energy)===f.kcal.value)) return;
+    const details=[previous.name];
+    if(previous.ml && !/(?:mL|毫升|公升|升)/i.test(previous.name)) details.push(previous.ml+" mL");
+    if(energy!==null) details.push(energy+" 千卡");
+    const label=document.createElement("span");
+    label.textContent=(name && !favorite?"上次 · ":"常吃 · ")+details.join(" · ");
+    reuse.replaceChildren(label,"沿用");
+    reuse.hidden=false;
+    reuse.onclick=()=>{
+      if(memory.match(query,f.kind.value)!==previous || reuse.hidden) return;
+      f.dish.value=previous.name;
+      // Treat the choice like typing, including cancellation of late photo predictions.
+      f.dish.dispatchEvent(new Event("input",{bubbles:true}));
+      recalled=previous;
+      if(previous.ml) {
+        ml.value=previous.ml;
+        const drinks=result.items.filter(item=>item.food.drink);
+        if(drinks.length===1) drinks[0].amount=previous.ml;
+      }
+      present();
+    };
+  }
   function syncWaterField() {
     const field=targetField();
     if(field===waterField) return;
     waterField=field;
     const saved=data[mealWaterKey(field)]||0;
-    if(!waterChosen) water.value=saved || mealWaterDraft(day,field.slice(4)) || "";
+    if(!waterChosen) water.value=(row.draft?.water ?? (saved || mealWaterDraft(day,field.slice(4)))) || "";
     waterBox.hidden=!water.value;
   }
-  f.kind.addEventListener("change",()=>{manualKind=true;refreshFluid();});
+  f.kind.addEventListener("change",()=>{manualKind=true;refreshFluid();offerMemory();});
   function refreshFluid() {
     syncWaterField();
     updateButton();
     const drinks=result.items.filter(item=>item.food.drink);
     const hasWater=drinks.some(item=>item.food.name==="白水");
     const added=Number(ml.value)+Number(water.value);
+    if(drinkSummary) drinkSummary.textContent=added?"随餐饮品 · "+added+" mL":"随餐饮品";
     const projected=fluid.total-mealFluid(data,waterField)+added;
     box.hidden=!(drinks.length || ml.value || manualMl || f.kind.value==="饮料");
     form.querySelector("[data-drink-label]").textContent=(drinks.length===1?drinks[0].alias:"饮品合计")+"（mL）";
@@ -429,12 +513,13 @@ function attachFoodGuide(form, day, row, regular, locked, linked, targetField, u
     const {items,unknown}=result;
     const {kcal}=foodGuide.sum(items);
     const usable=items.length && !unknown.length && kcal<=20000;
-    if(!regular && !manual) f.kcal.value=usable?kcal:"";
+    if(!regular && !manual) f.kcal.value=recalled?.kcal??(usable?kcal:"");
+    offerMemory();
     if(!regular) {
       const message=unknown.length?"有食物未匹配，已认出部分不计作整餐。":kcal>20000?"请核对份量。":"";
-      panel.hidden=!f.dish.value.trim();
+      panel.hidden=!f.dish.value.trim() || (!items.length && recalled?.kcal!=null);
       panel.innerHTML=(items.length?'<div class="guide-title"><b>'+(unknown.length?"小计":"参考")+'约 '+kcal+' 千卡</b>'+
-        (manual && usable && (f.kcal.value==="" || Number(f.kcal.value)!==kcal)?'<button type="button" data-use>采用参考值</button>':'<small>点食物改份量</small>')+'</div>'+
+        ((manual || recalled) && usable && (f.kcal.value==="" || Number(f.kcal.value)!==kcal)?'<button type="button" data-use>采用参考值</button>':'<small>点食物改份量</small>')+'</div>'+
         items.map((t,i)=>'<button type="button" class="guide-item" data-food-index="'+i+'"><span>'+esc(t.alias)+' · '+Number(t.amount.toFixed(1))+(t.food.drink?" mL":" 克")+'</span><span>约 '+foodGuide.sum([t]).kcal+' 千卡 ›</span></button>').join(""):"")+
         (message?'<p>'+(items.length?message:"还没认出，可试试「米饭150克、鸡蛋1个」。")+'</p>':"");
       for(const b of panel.querySelectorAll("[data-food-index]")) b.onclick=()=>{
@@ -443,11 +528,12 @@ function attachFoodGuide(form, day, row, regular, locked, linked, targetField, u
         showAmount(open?-1:i);
       };
       const use=panel.querySelector("[data-use]");
-      if(use) use.onclick=()=>{manual=false;present();};
+      if(use) use.onclick=()=>{manual=false;recalled=null;present();};
     }
     refreshFluid();
   }
   function read(initial=false) {
+    recalled=null;
     const previousDrinks=result.items.filter(t=>t.food.drink);
     result=foodGuide.parse(f.dish.value);
     const {items,unknown}=result;
@@ -480,13 +566,15 @@ function attachFoodGuide(form, day, row, regular, locked, linked, targetField, u
   f.grams.oninput=()=>{
     const item=result.items[selectedIndex];
     if(!item || !f.grams.value || !f.grams.validity.valid) return;
+    recalled=null;
     item.amount=Number(f.grams.value);
     rewriteAmount();
     if(item.food.drink) {ml.value=foodGuide.sum(result.items).ml;manualMl=false;}
     present();
   };
-  f.kcal.oninput=()=>{manual=true;present();};
+  f.kcal.oninput=()=>{manual=true;recalled=null;present();};
   ml.oninput=()=>{
+    recalled=null;
     manualMl=true;
     const drinks=result.items.filter(t=>t.food.drink);
     if(drinks.length===1 && Number(ml.value)>0 && ml.validity.valid) {
@@ -499,6 +587,7 @@ function attachFoodGuide(form, day, row, regular, locked, linked, targetField, u
   read(true);
   return {
     read,
+    favorites:()=>memory.favorites(f.kind.value),
     select(name) {
       f.dish.value=name;
       manual=false;manualMl=false;

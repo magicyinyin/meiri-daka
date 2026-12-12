@@ -1,0 +1,39 @@
+/* The date and one timely suggestion share the space above the camera. */
+.mast-date { flex-shrink: 0; }
+.day-moment {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  color: var(--muted);
+  font-size: .94rem;
+  text-align: right;
+}
+.day-moment img {
+  width: clamp(44px, 15vw, 68px);
+  height: auto;
+  flex-shrink: 0;
+  object-fit: contain;
+}
+.day-moment button {
+  min-height: 48px;
+  padding: 2px 0;
+  border: 0;
+  background: none;
+  display: grid;
+  align-content: center;
+  justify-items: end;
+  gap: 2px;
+  text-align: right;
+  font: inherit;
+  line-height: 1.45;
+}
+.day-moment button span { font-size: .8125rem; }
+.day-moment button b { color: var(--accent-ink); font-weight: 650; }
+.day-moment [aria-pressed="true"] b { color: var(--done-ink); }
+.day-moment button:active { opacity: .65; }
+@media (max-width: 355px) {
+  .mast, .day-moment { gap: 4px; }
+  .day-moment button { font-size: .875rem; }
+  .day-moment img { width: 40px; }
+}

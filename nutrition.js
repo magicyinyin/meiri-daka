@@ -222,7 +222,7 @@ function todayMealCard(day,field,data) {
   const toggle=data[field]?(rows.length?"仅撤销打卡":"撤销打卡"):"只打卡";
   return '<section class="focus-card meal-focus" data-focus="'+field+'"><div class="focus-body">'+
     '<div class="meal-heading"><h2 class="focus-title" tabindex="-1">'+name+'</h2><span>'+status+'</span></div>'+
-    '<div class="meal-photo-tools"'+slot+'><label class="meal-camera"><span class="camera-icon" aria-hidden="true"></span>'+capture+
+    '<div class="meal-photo-tools"'+slot+'><label class="meal-camera"><span class="camera-icon" aria-hidden="true"></span><span data-capture-name>'+capture+'</span>'+
     '<input '+file+' capture="environment" aria-label="'+esc(recorded?"拍照为"+name+"补一份":capture)+'"></label>'+
     '<p class="photo-status" role="status"></p>'+entries+
     '<details class="meal-methods"><summary>其他方式</summary><div class="method-actions"><label>从相册选<input '+file+'></label>'+
@@ -231,7 +231,7 @@ function todayMealCard(day,field,data) {
     '<button type="button" class="photo-preview" data-act="photo-preview" hidden aria-label="查看原贴纸"><img alt=""></button>'+
     '<button type="button" class="photo-remove" data-act="photo-remove" hidden>移除原贴纸</button></details></div></div></section>';
 }
-function nutritionPanel(day) {
+function nutritionPanel(day,promotedDinner=false) {
   if (isFuture(day)) return "";
   const plan=dietFor(day), mode=dietMode(day), regular=mode==="regular";
   const rows=intakes(day), total=energyTotal(rows), goal=regular?0:energyGoal(day);
@@ -249,7 +249,7 @@ function nutritionPanel(day) {
   return '<section class="nutrition"><div class="rhythm-card">'+rhythm+energy+fluidPanel(day)+
     '<div class="energy-links"><button data-food="log">'+(day===todayKey()?"今天":"这天")+'吃了什么</button>'+
     (plan?"":'<button data-food="add">＋ 记饮食</button>')+
-    (dinner?"":'<button data-food="dinner" aria-label="'+recommendation.title+'，查看晚餐推荐">'+recommendation.title+'</button>')+'</div></div>'+
+    (dinner || promotedDinner?"":'<button data-food="dinner" aria-label="'+recommendation.title+'，查看晚餐推荐">'+recommendation.title+'</button>')+'</div></div>'+
     (plan?"":homePanel(day))+'</section>';
 }
 // Keep previous dates reachable without printing a meal log on the paper.
@@ -286,6 +286,7 @@ function sheetSave(form, day, change) {
   }
   form.closest("dialog").close();
   renderBook(true);
+  return true;
 }
 function sheetSubmit(label) {
   return '<button class="food-confirm" type="submit">'+label+'</button>';
@@ -547,36 +548,65 @@ function intakeLog(day) {
 function editIntake(day, id, preset={}, source=null) {
   const old=id && get(day)[id];
   const row=old || preset;
+  const draft=preset.draft;
   const mode=dietMode(day),regular=mode==="regular";
   const linked=preset.meal || (id && Object.hasOwn(mealNames,id.slice(4)) ? id.slice(4) : mealByKind(old?.kind));
-  const freeId="eat_"+crypto.randomUUID();
+  const freeId="eat_"+(draft?.id || crypto.randomUUID());
   const epoch=photoEpoch;
   const now=day===todayKey()?minuteNow():720;
-  const kind=mealNames[linked] || row.kind || mealNames[mealAt(now)];
+  const kind=mealNames[linked] || row.kind || mealNames[todayMealAt(day,now)];
   const kinds=["早餐","午餐","晚餐","加餐","饮料"];
   if(!dietFor(day) || !kinds.includes(kind)) kinds.push("第一餐","第二餐");
   const options=kinds.map(k=>'<option'+(kind===k?" selected":"")+'>'+k+'</option>').join("");
-  const title=old?"修改这条饮食":linked?(mealRows(get(day),linked).length?"补充"+kind:kind+"打卡"):"记饮食";
+  const title=old?"修改这条饮食":draft?"确认餐食":linked?(mealRows(get(day),linked).length?"补充"+kind:kind+"打卡"):"记饮食";
+  const timing='<div class="food-grid"><label'+(linked?' hidden':'')+'>餐次<select name="kind">'+options+'</select></label>'+timeInput(day,row.time??now)+'</div>';
   const form=nutritionSheet(title,
     (!source?'<div class="food-actions"><label>'+(old?"重拍这条":"拍照记录")+'<input hidden type="file" accept="image/*" capture="environment"></label><label>从相册选<input hidden type="file" accept="image/*"></label></div>':"")+
+    (preset.unsavedPhoto?'<p role="alert">本机空间不足或无法暂存，关闭前请先确认这餐。</p>':"")+
     '<p class="meal-existing" data-existing></p>'+
-    '<img class="food-preview" alt="本次餐食" hidden><p role="status" data-estimate></p><div data-choices></div>'+
-    '<div class="food-grid"><label'+(linked?' hidden':'')+'>餐次<select name="kind">'+options+'</select></label>'+timeInput(day,row.time??now)+'</div>'+
-    '<label>吃了什么<input name="dish" maxlength="100" placeholder="例如，拿铁和两个鸡蛋" value="'+esc(row.name||"")+'"></label>'+
+    '<img class="food-preview" alt="本次餐食" hidden>'+
+    (draft?'<details class="draft-time"><summary></summary>'+timing+'</details>':"")+
+    '<p role="status" data-estimate></p><div data-choices></div>'+
+    (draft?"":timing)+
+    '<label class="dish-label">吃了什么<input name="dish" maxlength="100" placeholder="例如，拿铁和两个鸡蛋" value="'+esc(row.name||"")+'"></label>'+
     '<div data-reference hidden></div><div data-portion hidden><label><span data-unit></span><input name="grams" type="number" min="0.1" max="5000" step="0.1" inputmode="decimal"></label>'+
     '<div class="cup-options"><button type="button" data-factor="0.5">半份</button><button type="button" data-factor="1">一份</button><button type="button" data-factor="1.5">一份半</button></div></div>'+
     '<div class="food-grid intake-amounts"><label'+(regular?' hidden':'')+'>整份热量（千卡）<input name="kcal" type="number" min="0" max="20000" step="1" inputmode="numeric" placeholder="可留空或手填" value="'+(row.kcal??"")+'"></label>'+
-    '</div>'+mealDrinkEditor()+
+    '</div>'+(draft?'<details class="draft-drink"><summary>随餐饮品</summary>'+mealDrinkEditor()+'</details>':mealDrinkEditor())+
     (regular?"":'<details class="food-help"><summary>热量参考怎么算？</summary><p>按可食部分和常见份量估算。米饭、肉类按熟重，燕麦片按干重。照片不能测重，油、糖、酱料和品牌会影响结果。饮料按实际喝下的容量计算。可用包装标示的热量覆盖参考值。</p><a href="https://fdc.nal.usda.gov/download-datasets/" target="_blank" rel="noopener noreferrer">基础食材参考 USDA FoodData Central</a><p>复合餐食按示例配方粗估。未识别全时请补全名称或手填总热量。</p></details>')+
+    (draft?'<button type="button" data-discard>丢弃这张照片</button>':"")+
     sheetSubmit("确认记录")+(old?'<button type="button" data-remove>删除这条饮食</button>':""));
   const f=form.elements;
   const status=form.querySelector("[data-estimate]");
   const confirmButton=form.querySelector("[type=submit]");
   const preview=form.querySelector(".food-preview");
+  const preparation=draft && prepareMealDraft(draft,source);
+  if(draft) {
+    form.closest("dialog").classList.add("draft-sheet");
+    form.querySelector("[data-close]").textContent="稍后确认";
+    const timeDetails=form.querySelector(".draft-time");
+    function updateTime() {
+      const date=day===todayKey()?"":formatMD(day)+" ";
+      timeDetails.querySelector("summary").textContent=date+f.kind.value+" · "+(f.time.value || "选择时间");
+    }
+    updateTime();
+    timeDetails.addEventListener("input",updateTime);
+    f.time.addEventListener("invalid",()=>{timeDetails.open=true;});
+    form.querySelector("[data-discard]").onclick=async()=>{
+      if(!confirm("丢弃这张待确认的照片？")) return;
+      try {
+        await withMealDraft(draft,()=>deleteMealDraft(draft));
+        if(epoch!==photoEpoch) return;
+        form.closest("dialog").close();
+        renderMealDrafts();
+      } catch(err) {form.querySelector("[data-error]").textContent=err.message;}
+    };
+  }
   let picked=source, version=0, changed=false;
   f.kind.disabled=!!linked;
   function targetMeal() {return linked || mealByKind(f.kind.value) || "";}
   function targetField() {
+    if(draft) return freeId;
     const meal=targetMeal();
     // Deleted food can leave a keepsake photo in its original meal slot.
     if(!id && meal && photoUrls[day+"/"+meal]) return freeId;
@@ -614,20 +644,21 @@ function editIntake(day, id, preset={}, source=null) {
     preview.src=canvas.toDataURL("image/jpeg",.75);
     preview.hidden=false;
     status.textContent="正在本机识别食物…";
-    const predictions=await recognizeFood(canvas).catch(()=>null);
+    const predictions=await (preparation?preparation.predictions:recognizeFood(canvas).catch(()=>null));
     if(!form.isConnected || stamp!==version || changed || confirmButton.disabled) return;
     const guesses=portionChoices(predictions);
     if(!guesses.length) {
       status.textContent="没认准。可以写下食物，或点选常用项。";
-      for(const name of ["美式","拿铁","鸡蛋","米饭配菜"]) {
+      for(const name of [...new Set([...guide.favorites(),"美式","拿铁","鸡蛋","米饭配菜"])].slice(0,4)) {
         const b=document.createElement("button");b.type="button";b.textContent=name;
         b.onclick=()=>choose(name);choices.append(b);
       }
       return;
     }
     function choose(name) {
-      guide.select(name);f.dish.dataset.auto="yes";
-      status.textContent=regular?"核对一下餐食名称。":"按常见份量估算，可补写配菜，点食物改份量。";
+      f.dish.dataset.auto="yes";
+      guide.select(name);
+      status.textContent=regular?"核对一下餐食名称。":"按常见份量估算，点食物可改量。";
       for(const b of choices.children) b.setAttribute("aria-pressed",b.textContent===name);
     }
     const uncertain=guesses[0].score<.15 || guesses[0].score<(predictions[0].score*.45);
@@ -687,11 +718,10 @@ function editIntake(day, id, preset={}, source=null) {
     form.closest("dialog").oncancel=event=>event.preventDefault();
     for(const el of form.querySelectorAll("input,select,button")) el.disabled=true;
     form.querySelector("[data-error]").textContent=picked?"正在制作贴纸…":"";
-    try {
+    async function commit() {
+      if(epoch!==photoEpoch || !form.isConnected) return;
       if(picked) {
-        let sticker;
-        try {sticker=await cutMealSticker(picked);} catch {sticker=scenePhoto(picked);}
-        const blob=await encodeSticker(sticker);
+        const blob=await preparation?.sticker || await makeMealSticker(picked);
         if(epoch!==photoEpoch || !form.isConnected) return;
         if(!id && meal && field!==freeId && await readMealSticker(day,meal)) {
           field=freeId;
@@ -701,7 +731,7 @@ function editIntake(day, id, preset={}, source=null) {
         await saveMealSticker(day,intakePhotoSlot(field),blob);
       }
       if(epoch!==photoEpoch) return;
-      sheetSave(form,day,d=>{
+      const saved=sheetSave(form,day,d=>{
         if(water) d[waterKey]=water;
         else delete d[waterKey];
         if(!waterOnly) d[field]=item;
@@ -715,6 +745,17 @@ function editIntake(day, id, preset={}, source=null) {
         if(!waterOnly && item.kcal!==0 && item.time>d.lastBite) delete d.lastBite;
         if(intakePhotoSlot(field)===field && (picked || d["label_"+field])) d["label_"+field]=item.name;
       });
+      if(saved && draft && (!cloudMode || !cloudVolatileQueue.size)) {
+        await deleteMealDraft(draft).catch(()=>{});
+      } else if(!saved && draft && !cloudMode && !get(day)[field]) {
+        // The draft is still safe. Roll back its new sticker if the guest
+        // record could not be written to localStorage.
+        await deleteMealSticker(day,intakePhotoSlot(field)).catch(()=>{});
+      }
+    }
+    try {
+      if(draft) await withMealDraft(draft,commit);
+      else await commit();
     } catch(err) {form.querySelector("[data-error]").textContent=err.message || "暂时未能保存，请重试。";}
     finally {
       if(form.isConnected) {

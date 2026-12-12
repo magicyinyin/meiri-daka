@@ -165,6 +165,57 @@ body:has(.food-sheet[open]) { overflow:hidden; }
 .meal-entry span { flex:1; overflow-wrap:anywhere; }
 .meal-entry::after { content:""; width:7px; height:7px; border:solid var(--muted); border-width:1.5px 1.5px 0 0; transform:rotate(45deg); margin-right:4px; }
 .meal-focus .meal-drink-line { margin-bottom:8px; }
+.meal-drafts {
+  margin:-4px 0 14px;
+  color:var(--ink);
+  border-radius:18px;
+  background:#fff2d9;
+}
+.meal-draft {
+  display:flex;
+  align-items:center;
+  gap:12px;
+  width:100%;
+  padding:10px 15px;
+  background:transparent;
+  border:0;
+  text-align:left;
+  font:500 1rem/1.45 var(--ui-font);
+  cursor:pointer;
+}
+.meal-draft img {
+  width:54px;
+  height:54px;
+  object-fit:cover;
+  border:3px solid white;
+  border-radius:12px;
+  box-shadow:0 1px 4px #684c2824;
+  transform:rotate(-4deg);
+}
+.meal-draft small { display:block; color:var(--muted); font-size:.875rem; }
+.meal-draft b { margin-left:auto; color:var(--accent-ink); font-size:.9375rem; flex:none; }
+.meal-drafts summary, .draft-drink summary { min-height:44px; font:500 .94rem/1.5 var(--ui-font); padding:11px 0; cursor:pointer; }
+.meal-drafts summary { margin:0 15px; border-top:1px dashed #e5ccac; color:var(--muted); }
+.draft-sheet [data-close], .draft-sheet [data-discard] { color:var(--muted); font-size:.94rem; }
+.draft-sheet .draft-drink, .draft-sheet .draft-time { margin:0; }
+.draft-time summary { padding:10px 0; min-height:44px; font-size:1rem; font-weight:600; color:var(--ink); cursor:pointer; }
+.draft-sheet .food-grid:has([name=time]) { clear:both; grid-template-columns:repeat(2,minmax(0,1fr)); }
+.draft-sheet select[name=kind] {
+  background-image:linear-gradient(45deg, transparent 50%, currentColor 50%),linear-gradient(135deg,currentColor 50%,transparent 50%);
+  background-position:calc(100% - 17px) center,calc(100% - 11px) center;
+  background-size:6px 6px;
+  background-repeat:no-repeat;
+}
+.draft-sheet [data-discard] { display:block; margin:0 auto; padding-inline:10px; }
+.draft-sheet .food-preview { float:left; width:82px; margin:3px 13px 8px 0; object-fit:cover; }
+.draft-sheet .dish-label { clear:both; }
+.draft-sheet .guide-title:not(:has([data-use])):has(+ .guide-item:last-child) { display:none; }
+.draft-sheet .guide-title + .guide-item:last-child { border:0; margin-top:0; }
+.draft-sheet [data-reference]:has(.guide-item):not(:has(.guide-item ~ .guide-item, [data-use], p)) { padding-block:2px; }
+.draft-sheet .intake-amounts label { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+.draft-sheet .intake-amounts input[name=kcal] { width:40%; margin:0; }
+.draft-sheet [data-choices] { gap:5px; }
+.draft-sheet [data-choices] button { padding:4px 10px; font-size:.93rem; min-height:40px; }
 .food-sheet .photo-feature-choice { display:flex; align-items:center; gap:9px; min-height:44px; }
 .food-sheet .photo-feature-choice input[type=checkbox] { appearance:auto; width:18px; height:18px; min-height:0; padding:0; margin:0; accent-color:var(--accent); }
 
